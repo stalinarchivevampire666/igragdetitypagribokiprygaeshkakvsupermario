@@ -18,7 +18,7 @@ const boosterCatalog=[
 // Keep this 0.2 task order to migrate previously saved numeric claim indexes.
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
 const saveKey='tipa-gribok-1', legacyXPForLevel=[0,80,200,360,560], xpForLevel=[0,150,400,850,1500],
- state={best:0,classicBest:0,runMode:'normal',skill:'none',coins:0,skin:0,owned:[0],sound:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,tutorialDone:false,upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
+ state={best:0,classicBest:0,runMode:'normal',skill:'none',coins:0,skin:0,owned:[0],sound:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,tutorialDone:false,quest:{stage:'locked'},upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
 try{
  const saved=JSON.parse(localStorage.getItem(saveKey))
  if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
@@ -69,6 +69,27 @@ if(state.xpVersion<2){
 }
 state.level=levelForXP(state.xp)
 state.tutorialDone=state.tutorialDone===true||state.hits>0||state.best>0||state.kills>0
+// Store only completed steps; a streak never carries into another run.
+const lostSignalStages=['locked','antenna','boss','repair','complete']
+const savedQuestStage=state.quest?.stage
+state.quest={stage:lostSignalStages.includes(savedQuestStage)?savedQuestStage:'locked'}
+if(state.quest.stage==='locked'&&state.bosses>0)state.quest.stage='antenna'
+function trackLostSignal(g,precise,bossDefeated){
+ if(state.quest.stage==='locked'&&bossDefeated){
+  state.quest.stage='antenna'
+  return
+ }
+ if(!g.questEligible)return
+ if(state.quest.stage==='antenna'){
+  g.questStreak=precise?g.questStreak+1:0
+  if(g.questStreak>=3)state.quest.stage='boss'
+ }else if(state.quest.stage==='boss'&&bossDefeated)state.quest.stage='repair'
+}
+function repairLostSignal(){
+ if(mode==='play'||mode==='pause'||state.quest.stage!=='repair')return false
+ state.quest.stage='complete';save()
+ return true
+}
 state.runMode=state.runMode==='classic'?'classic':'normal'
 if(!skills.some(s=>s[0]===state.skill)||!state.bosses)state.skill='none'
 const save=()=>{try{localStorage.setItem(saveKey,JSON.stringify(state))}catch{}}
@@ -240,7 +261,7 @@ function start(){
  if(shield)state.boosters.shield--
  if(magnet)state.boosters.magnet--
  if(focus)state.boosters.focus--
- game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,best:0,hits:0,boss:0,kills:0,recordBroken:false,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus}
+ game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questStreak:0,questEligible:state.quest.stage!=='locked',best:0,hits:0,boss:0,kills:0,recordBroken:false,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus}
  if(shield||magnet||focus)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
@@ -287,11 +308,13 @@ function impact(){
   note(130,.18,'sine',.25,0,42);let key=440*2**(Math.min(12,g.chain)/12)
   note(key,.16,'triangle',.18,.03);if(perf||king)note(key*1.5,.25,'sine',.09,.12)
   if(king){note(1046,.25,'triangle',.18,.25);g.hp=Math.min(3,g.hp+1)}
+  trackLostSignal(g,perf,king)
   native('impact',perf?'heavy':'light')
  }else{
   if(g.shield){g.shield=false;g.text='Щит спас от промаха!'}
   else{g.hp--;g.text=g.dist>0?'Рановато!':'Поздно!'}
   g.preciseStreak=0
+  trackLostSignal(g,false,false)
   if(g.skill==='mycelium'&&!g.myceliumUsed){g.myceliumUsed=true;g.text+=' · Мицелий'}else g.chain=0
   note(210,.32,'triangle',.16,0,65);native('impact','miss')
  }

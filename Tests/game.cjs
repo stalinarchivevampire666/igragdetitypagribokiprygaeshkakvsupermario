@@ -312,3 +312,36 @@ state.skill='mycelium';start();game.dist=0;impact();game.dist=2;impact();assert.
 state.boosters.shield=2;state.runMode='classic';start();assert.equal(game.shield,false);assert.equal(state.boosters.shield,2);assert.equal(game.skill,'none');let normal=state.best;game.dist=0;impact();assert.equal(state.classicBest,25);assert.equal(state.best,normal)
 `,feature04.context)
 console.log('OK: beta 0.4 movement, live record, tutorial, skills and classic mode')
+
+const lostSignal=makeContext({sound:false,coins:42,best:100,classicBest:25,xp:80,owned:[0,1],xpVersion:2})
+vm.runInNewContext(runnableScript+`
+const strike=(dist=0)=>{game.dist=dist;impact()}
+assert.equal(state.quest.stage,'locked')
+start();for(let i=0;i<3;i++)strike();assert.equal(state.quest.stage,'locked')
+game.boss=1;strike();assert.equal(state.quest.stage,'antenna')
+for(let i=0;i<3;i++)strike();assert.equal(state.quest.stage,'antenna')
+start();strike();strike();strike(2);assert.equal(game.questStreak,0)
+strike();strike();strike(.7);assert.equal(game.questStreak,0)
+strike();pause();assert.equal(game.questStreak,1);mode='play'
+strike();game.boss=1;strike();assert.equal(state.quest.stage,'boss')
+assert.equal(JSON.parse(localStorage.getItem(saveKey)).quest.stage,'boss')
+assert.equal(repairLostSignal(),false)
+`,lostSignal.context)
+const resumeSignal=makeContext(lostSignal.values.get('tipa-gribok-1'))
+vm.runInNewContext(runnableScript+`
+assert.equal(state.quest.stage,'boss')
+state.runMode='classic';start();game.boss=1;game.dist=0;impact()
+assert.equal(state.quest.stage,'repair');assert.equal(repairLostSignal(),false)
+pause();assert.equal(repairLostSignal(),false);mode='over'
+const beforeRepairCoins=state.coins, beforeRepairXp=state.xp, beforeRepairBest=state.best
+assert.equal(repairLostSignal(),true);assert.equal(repairLostSignal(),false)
+assert.equal(state.coins,beforeRepairCoins);assert.equal(state.xp,beforeRepairXp);assert.equal(state.best,beforeRepairBest)
+assert.equal(JSON.parse(localStorage.getItem(saveKey)).quest.stage,'complete')
+`,resumeSignal.context)
+const legacySignal=makeContext({sound:false,bosses:3,best:88,classicBest:25,coins:42,xp:80,owned:[0,1],xpVersion:2,quest:{stage:'broken'}})
+vm.runInNewContext(runnableScript+`
+assert.equal(state.quest.stage,'antenna');assert.equal(state.best,88)
+assert.equal(state.classicBest,25);assert.equal(state.coins,42);assert.equal(state.xp,80)
+assert.deepEqual(Array.from(state.owned),[0,1])
+`,legacySignal.context)
+console.log('OK: persisted Lost Signal quest, next-run gate, streak reset, reload, legacy migration and idempotent repair')
