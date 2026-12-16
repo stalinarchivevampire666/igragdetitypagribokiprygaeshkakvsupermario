@@ -5,18 +5,30 @@ const tasks=[
  {id:'chain',stat:'chain',goal:8,text:'Собери комбо ×8',coins:20,xp:30},
  {id:'bosses',stat:'bosses',goal:3,text:'Одолей 3 боссов',coins:35,xp:40}
 ]
+const upgradeCatalog=[
+ {id:'precision',name:'Точная лапа',description:'Чуть шире окно идеального удара',max:3,prices:[90,180,360]},
+ {id:'purse',name:'Кошель грибника',description:'+1 монета за каждые 5 врагов за уровень',max:3,prices:[120,240,480]}
+]
+const boosterCatalog=[
+ {id:'shield',name:'Споровый щит',description:'Один промах без потери сердца',price:75},
+ {id:'magnet',name:'Монетный магнит',description:'Удваивает монеты за 10 поверженных врагов',price:100},
+ {id:'focus',name:'Споровый фокус',description:'Шире окно точного удара на один забег',price:90}
+]
 // Keep this 0.2 task order to migrate previously saved numeric claim indexes.
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
-const saveKey='tipa-gribok-1', xpForLevel=[0,80,200,360,560], state={best:0,coins:0,skin:0,owned:[0],sound:true,hits:0,bosses:0,chain:0,claimed:[],xp:0,level:1}
+const saveKey='tipa-gribok-1', legacyXPForLevel=[0,80,200,360,560], xpForLevel=[0,150,400,850,1500],
+ state={best:0,coins:0,skin:0,owned:[0],sound:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
 try{
  const saved=JSON.parse(localStorage.getItem(saveKey))
  if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
+  const hasKillCount=Object.prototype.hasOwnProperty.call(saved,'kills')
   for(const key of Object.keys(state)){
    if(Object.prototype.hasOwnProperty.call(saved,key))state[key]=saved[key]
   }
+  if(!hasKillCount)state.kills=state.hits
  }
 }catch{}
-for(const key of ['best','coins','hits','bosses','chain']){
+for(const key of ['best','coins','hits','kills','bosses','chain']){
  if(!Number.isSafeInteger(state[key])||state[key]<0)state[key]=0
 }
 state.skin=Number.isSafeInteger(state.skin)&&state.skin>=0&&state.skin<caps.length?state.skin:0
@@ -30,7 +42,30 @@ state.claimed=Array.isArray(state.claimed)
  ?[...new Set(state.claimed.map(id=>Number.isSafeInteger(id)?legacyTaskIds[id]:id).filter(id=>taskIds.has(id)))]
  :[]
 state.xp=Number.isSafeInteger(state.xp)?Math.max(0,Math.min(state.xp,xpForLevel[4])):0
-function levelForXP(xp){let level=1;while(level<xpForLevel.length&&xp>=xpForLevel[level])level++;return level}
+const storedUpgrades=state.upgrades&&typeof state.upgrades==='object'&&!Array.isArray(state.upgrades)?state.upgrades:{}
+state.upgrades={}
+for(const item of upgradeCatalog){
+ const level=storedUpgrades[item.id]
+ state.upgrades[item.id]=Number.isSafeInteger(level)?Math.max(0,Math.min(item.max,level)):0
+}
+const storedBoosters=state.boosters&&typeof state.boosters==='object'&&!Array.isArray(state.boosters)?state.boosters:{}
+state.boosters={}
+for(const item of boosterCatalog){
+ const count=storedBoosters[item.id]
+ state.boosters[item.id]=Number.isSafeInteger(count)?Math.max(0,Math.min(99,count)):0
+}
+state.xpVersion=Number.isSafeInteger(state.xpVersion)&&state.xpVersion>0?state.xpVersion:1
+function levelForXP(xp,thresholds=xpForLevel){let level=1;while(level<thresholds.length&&xp>=thresholds[level])level++;return level}
+if(state.xpVersion<2){
+ const oldLevel=levelForXP(state.xp,legacyXPForLevel)
+ if(oldLevel===legacyXPForLevel.length)state.xp=xpForLevel[xpForLevel.length-1]
+ else{
+  const oldFloor=legacyXPForLevel[oldLevel-1],oldCeiling=legacyXPForLevel[oldLevel]
+  const newFloor=xpForLevel[oldLevel-1],newCeiling=xpForLevel[oldLevel]
+  state.xp=Math.round(newFloor+(state.xp-oldFloor)/(oldCeiling-oldFloor)*(newCeiling-newFloor))
+ }
+ state.xpVersion=2
+}
 state.level=levelForXP(state.xp)
 const save=()=>{try{localStorage.setItem(saveKey,JSON.stringify(state))}catch{}}
 save()
@@ -42,7 +77,28 @@ function gainXP(amount){
  return state.level>previous
 }
 const native=(cmd,data='')=>window.webkit?.messageHandlers?.game?.postMessage({cmd,data})
-let W,H,U,T,B,L,R,D,land,now=0,last=0,mode='menu',zones=[],viewSkin=state.skin,game=null,audio,beat=0,nextBeat=0
+let W,H,U,T,B,L,R,D,land,now=0,last=0,mode='menu',zones=[],viewSkin=state.skin,shopTab='hats',shopIndex=0,game=null,audio,beat=0,nextBeat=0
+function perfectRadius(){return .36+state.upgrades.precision*.025+(game?.focus?.08:0)}
+function buyUpgrade(id){
+ const item=upgradeCatalog.find(item=>item.id===id)
+ if(!item)return false
+ const level=state.upgrades[id],price=item.prices[level]
+ if(price===undefined||state.coins<price)return false
+ state.coins-=price;state.upgrades[id]++;save()
+ return true
+}
+function buyBooster(id){
+ const item=boosterCatalog.find(item=>item.id===id)
+ if(!item||state.coins<item.price||state.boosters[id]>=99)return false
+ state.coins-=item.price;state.boosters[id]++;save()
+ return true
+}
+function claimTask(id){
+ const task=tasks.find(task=>task.id===id)
+ if(!task||state.claimed.includes(id)||state[task.stat]<task.goal)return false
+ state.claimed.push(id);state.coins+=task.coins;gainXP(task.xp);save();note(1046)
+ return true
+}
 function resize(){
  let safe=getComputedStyle(document.querySelector('#safe'))
  W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2.4,Math.sqrt(4200000/W/H))
@@ -162,7 +218,7 @@ function menu(){
  box(-73,4,146*progress,5,2,'#83ef83')
  back()
  let n=T+h*(land?.831:.9)
- roundBtn(x-105*U,n,'skin',()=>{mode='shop';viewSkin=state.skin},U,'Шляпки')
+ roundBtn(x-105*U,n,'skin',()=>{mode='shop';shopTab='hats';shopIndex=0;viewSkin=state.skin},U,'Шляпки')
  roundBtn(x,n,'tasks',()=>mode='tasks',U,'Задания')
  roundBtn(x+105*U,n,'?',()=>mode='help',U,'Правила')
  if(tasks.some(task=>state[task.stat]>=task.goal&&!state.claimed.includes(task.id)))oval(x+19*U,n-18*U,7*U,7*U,'#ff453a',2,white)
@@ -172,15 +228,20 @@ function menu(){
 // Each approach is measured in hat radii, independent of screen size.
 function start(){
  mode='play';beat=0;nextBeat=0
- game={score:0,coins:0,hp:3,chain:0,record:state.best,best:0,hits:0,boss:0,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,train:state.hits===0,xp:0}
+ let shield=state.boosters.shield>0,magnet=state.boosters.magnet>0,focus=state.boosters.focus>0
+ if(shield)state.boosters.shield--
+ if(magnet)state.boosters.magnet--
+ if(focus)state.boosters.focus--
+ game={score:0,coins:0,hp:3,chain:0,record:state.best,best:0,hits:0,boss:0,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus}
+ if(shield||magnet||focus)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
 function wave(){
  let g=game
  if(g.hits%12===9&&!g.boss)g.boss=3
  g.phase='fly';g.t=0;g.p=0
- g.speed=2.65+Math.min(3.9,g.hits*.112)+Math.random()*.35
- g.sec=(g.hits===0?1.46:Math.max(.69,1.21-g.hits*.019))*(.91+Math.random()*.22)
+ g.speed=2.8+Math.min(4.4,g.hits*.13)+Math.random()*.3
+ g.sec=(g.hits===0?1.38:Math.max(.66,1.18-g.hits*.015))*(.92+Math.random()*.16)
  g.dir=g.hits<3?1:Math.random()<.42?-1:1
  g.dist=g.speed;g.offset=0
 }
@@ -195,13 +256,21 @@ function impact(){
  let g=game
  g.phase='hit';g.t=0;g.pop=.63
  g.ok=abs(g.dist)<=1.05
- const perf=abs(g.dist)<.36
+ const perf=abs(g.dist)<perfectRadius()
+ const defeated=!g.boss||g.boss===1
  g.shake=g.ok?perf?9:5:7
  if(g.ok){
   g.hits++;state.hits++;g.chain++;g.best=Math.max(g.chain,g.best);state.chain=Math.max(g.best,state.chain)
   let king=g.boss===1
   if(g.boss){g.boss--;if(king)state.bosses++}
-  let pts=(king?100:perf?25:10)*Math.min(10,g.chain),cash=king?8:perf?2:1
+  let pts=(king?100:perf?25:10)*Math.min(10,g.chain),cash=0
+  if(defeated){
+   const previousKills=state.kills
+   state.kills++
+   let purseBonus=Math.floor(state.kills*state.upgrades.purse/5)-Math.floor(previousKills*state.upgrades.purse/5)
+   cash=(king?12:perf?2:1)+purseBonus
+   if(g.magnetKills>0){cash*=2;g.magnetKills--}
+  }
   let leveled=gainXP((perf?5:1)+(king?40:0))
   g.score+=pts;g.coins+=cash;state.coins+=cash;state.best=Math.max(state.best,g.score)
   g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts+(leveled?'  Уровень '+state.level+'!':'')
@@ -210,7 +279,9 @@ function impact(){
   if(king){note(1046,.25,'triangle',.18,.25);g.hp=Math.min(3,g.hp+1)}
   native('impact',perf?'heavy':'light')
  }else{
-  g.hp--;g.chain=0;g.text=g.dist>0?'Рановато!':'Поздно!'
+  if(g.shield){g.shield=false;g.text='Щит спас от промаха!'}
+  else{g.hp--;g.text=g.dist>0?'Рановато!':'Поздно!'}
+  g.chain=0
   note(210,.32,'triangle',.16,0,65);native('impact','miss')
  }
  for(let i=0;i<24;i++){
@@ -224,7 +295,6 @@ function advance(dt){
  g.sparks=g.sparks.filter(p=>{p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=615*dt;p.age+=dt;return p.age<.57})
  if(g.phase==='fly'){
     g.dist=g.speed*(1-g.t/g.sec)
-    if(g.train&&g.dist<=0){g.t=g.sec;g.dist=0}
     if(g.dist< -1.32){g.from=flight(g);g.t=0;g.phase='drop'}
  }else if(g.phase==='drop'){
     if(g.t>=.115)impact()
@@ -241,7 +311,7 @@ function heart(x,y,s,on){
 function gameFrame(){
  let g=game,x=W/2,u=Math.min(W/386,(B-T)/625),y=H*.78-15*u,
      scale=(g.boss? .79:.58)*u,r=scale*71,hat=y-193*scale,
-     ready=abs(g.dist)<=1.05,perfect=abs(g.dist)<.36,mark=ready?'#abff37':white,
+     ready=abs(g.dist)<=1.05,perfect=abs(g.dist)<perfectRadius(),mark=ready?'#abff37':white,
      h=g.phase==='fly'?flight(g):g.phase==='drop'?g.from*(1-Math.min(1,g.t/.115)**2):0
  let fy=hat-(g.boss?35:0)*scale,hy=fy-(fy-(T+(B-T)*.34))*h,
     hx=x+r*g.dir*g.dist,hit=g.phase==='hit'
@@ -274,6 +344,11 @@ function gameFrame(){
  for(let i=0;i<3;i++)heart(L+(27+i*34)*q,T+32*q,.79*q,g.hp>i)
  label(g.score,x,T+37*q,42*q,white,8*q)
  if(g.chain>1)label('КОМБО ×'+g.chain,x,T+80*q,20*q,gold,5*q)
+ let buffs=[]
+ if(g.shield)buffs.push('ЩИТ')
+ if(g.magnetKills)buffs.push('МАГНИТ '+g.magnetKills)
+ if(g.focus)buffs.push('ФОКУС')
+ if(buffs.length)label(buffs.join(' · '),x,T+106*q,13*q,gold,3*q)
  roundBtn(R-35*q,T+35*q,'pause',pause,q)
  let bot=H*.78+(B-H*.78)*.51
  if(g.boss){label('БОСС   '+g.boss+' / 3',x,bot-27*U,20*U,'#ffb6cf',4*U)}
@@ -301,11 +376,11 @@ function panel(){
  box(-175,-232,350,469,34,'#0c182e',5)
  box(-175,-239,350,469,34,grad(-238,226,'#12666f','#09394c','#12243f'),5)
  box(-167,-231,334,453,27,null,2,'#469d98')
- let title={tasks:'Задания',shop:'Шляпки',help:'Как играть',pause:'Пауза',over:game&&game.score>game.record?'Новый рекорд!':'Игра окончена'}[mode]
+ let title={tasks:'Задания',shop:'Магазин',help:'Как играть',pause:'Пауза',over:game&&game.score>game.record?'Новый рекорд!':'Игра окончена'}[mode]
  label(title,0,-184,31,gold,6,ink,288)
  back()
  const btn=(yy,t,f,p=false,w=257)=>button(x,y+s*yy,w,t,f,p,s)
- const tag=(txt,yy,sz=20,c=white)=>label(txt,x,y+s*yy,sz*s,c,0,ink,304*s)
+ const tag=(txt,yy,sz=20,c=white,max=304)=>label(txt,x,y+s*yy,sz*s,c,0,ink,max*s)
  if(mode==='over'){
   tag(game.score,-101,57)
   tag('Рекорд  '+state.best,-47,21,gold)
@@ -326,21 +401,51 @@ function panel(){
   tag('Попади в центр для бонуса.',108,18,gold)
   btn(171,'ИГРАТЬ',start,true)
  }else if(mode==='shop'){
-  let [n,price]=caps[viewSkin],owned=state.owned.includes(viewSkin)
-  hero(x,y-35*s+sin(now*3)*6*s,.72*s,.08,now,viewSkin)
-  roundBtn(x-128*s,y-49*s,'‹',()=>viewSkin=(viewSkin+caps.length-1)%caps.length,s)
-  roundBtn(x+128*s,y-49*s,'›',()=>viewSkin=(viewSkin+1)%caps.length,s)
-  tag(n,55,26)
-  tag('Монеты   '+state.coins,94,19,gold)
-  btn(161,owned?state.skin===viewSkin?'НАДЕТО':'НАДЕТЬ':state.coins>=price?'КУПИТЬ ЗА '+price:'Нужно '+price+' монет',()=>{
+  const tabs=[['hats','Шляпки'],['upgrades','Апгрейды'],['boosters','Бустеры']]
+  tabs.forEach(([key,text],i)=>{
+   let tx=x+(i-1)*107*s,ty=y-132*s,active=shopTab===key
+   place(tx,ty,s);box(-49,-21,98,42,12,active?'#ffe658':'#0b5964',2,active?'#fff39a':'#61d6c9')
+   label(text,0,1,16*s,active?ink:white,1,ink,90*s);back()
+   area(tx,ty,98*s,52*s,()=>{shopTab=key;shopIndex=0})
+  })
+  if(shopTab==='hats'){
+   let [n,price]=caps[viewSkin],owned=state.owned.includes(viewSkin)
+   hero(x,y-10*s+sin(now*3)*5*s,.52*s,.08,now,viewSkin)
+   roundBtn(x-128*s,y-10*s,'‹',()=>viewSkin=(viewSkin+caps.length-1)%caps.length,s)
+   roundBtn(x+128*s,y-10*s,'›',()=>viewSkin=(viewSkin+1)%caps.length,s)
+   tag(n,77,25)
+   tag('Монеты  '+state.coins,113,18,gold)
+   btn(170,owned?state.skin===viewSkin?'НАДЕТО':'НАДЕТЬ':state.coins>=price?'КУПИТЬ ЗА '+price:'Нужно '+price+' монет',()=>{
     if(!owned){if(state.coins<price){note(130);return}state.coins-=price;state.owned.push(viewSkin)}
     state.skin=viewSkin;save();home()
-  },owned||state.coins>=price,279)
+   },owned||state.coins>=price,279)
+  }else if(shopTab==='upgrades'){
+   const item=upgradeCatalog[shopIndex%upgradeCatalog.length],level=state.upgrades[item.id],price=item.prices[level]
+   roundBtn(x-128*s,y-75*s,'‹',()=>shopIndex=(shopIndex+upgradeCatalog.length-1)%upgradeCatalog.length,s)
+   roundBtn(x+128*s,y-75*s,'›',()=>shopIndex=(shopIndex+1)%upgradeCatalog.length,s)
+   tag(item.name,-75,23,white,210)
+   tag(item.description,-32,17,gold)
+   tag(item.id==='precision'?'Бонус точности, но не защиты':'Бонус монет автоматически за каждые 5 врагов',3,14,gold)
+   tag('Уровень  '+level+' / '+item.max,43,18)
+   tag(level===item.max?'Максимальный уровень':'Цена  '+price+' монет',79,17,gold)
+   tag('Баланс  '+state.coins,111,16)
+   btn(170,level===item.max?'МАКСИМУМ':'УЛУЧШИТЬ',()=>{if(!buyUpgrade(item.id))note(130)},level<item.max&&state.coins>=price,279)
+  }else{
+   const item=boosterCatalog[shopIndex%boosterCatalog.length]
+   roundBtn(x-128*s,y-75*s,'‹',()=>shopIndex=(shopIndex+boosterCatalog.length-1)%boosterCatalog.length,s)
+   roundBtn(x+128*s,y-75*s,'›',()=>shopIndex=(shopIndex+1)%boosterCatalog.length,s)
+   tag(item.name,-75,22,white,210)
+   tag(item.description,-31,17,gold)
+   tag('В запасе  '+state.boosters[item.id],12,19)
+   tag('Автоматически включится в следующем забеге',49,15,gold)
+   tag('Цена  '+item.price+' · Баланс  '+state.coins,88,16)
+   btn(170,'КУПИТЬ БУСТЕР',()=>{if(!buyBooster(item.id))note(130)},state.coins>=item.price,279)
+  }
  }else if(mode==='tasks'){
    tasks.forEach((task,i)=>{
     let yy=-119+i*98,earned=state.claimed.includes(task.id),ready=state[task.stat]>=task.goal
     tag(task.text,yy,19)
-    if(ready&&!earned)btn(yy+39,'Забрать  +'+task.coins+' монет, '+task.xp+' XP',()=>{state.claimed.push(task.id);state.coins+=task.coins;gainXP(task.xp);save();note(1046)},false,270)
+    if(ready&&!earned)btn(yy+39,'Забрать  +'+task.coins+' монет, '+task.xp+' XP',()=>claimTask(task.id),false,270)
     else tag(earned?'Получено  +'+task.coins+' монет · +'+task.xp+' XP':state[task.stat]+' / '+task.goal+' · +'+task.coins+' монет · +'+task.xp+' XP',yy+34,16,gold)
   })
   tag('Монеты  '+state.coins,177,20)

@@ -17,16 +17,22 @@ function makeContext(saved){
  }
  return {context,values,windowListeners}
 }
-const {context} = makeContext({best:0,coins:0,skin:1,owned:[0,1],sound:false,hits:0,bosses:0,chain:0,claimed:[]})
+const {context} = makeContext({best:0,coins:0,skin:1,owned:[0,1],sound:false,hits:0,kills:0,bosses:0,chain:0,claimed:[]})
 vm.runInNewContext(runnableScript + `
 assert.equal(state.level,1)
 assert.equal(state.xp,0)
 assert.deepEqual(Array.from(state.owned),[0,1])
 function tick(n){for(let i=0;i<n;i++)advance(1/60)}
 start()
-tick(220)
+const crossFrames=Math.ceil(game.sec*60)
+tick(crossFrames)
+assert.equal(game.phase,'fly')
+assert.ok(game.dist<=0)
+tick(1)
+assert.ok(game.dist<0)
+assert.notEqual(game.dist,0)
+game.t=.5;game.dist=0
 assert.equal(game.hp,3)
-assert.equal(game.dist,0)
 slam()
 tick(21)
 assert.equal(game.score,25)
@@ -45,9 +51,11 @@ assert.equal(game.hp,3)
 assert.equal(game.chain,12)
 assert.equal(game.score,2625)
 assert.equal(game.coins,30)
+assert.equal(state.kills,10)
 assert.equal(game.xp,100)
 assert.equal(state.xp,100)
-assert.equal(state.level,2)
+assert.equal(state.level,1)
+assert.equal(state.xpVersion,2)
 assert.equal(JSON.parse(localStorage.getItem('tipa-gribok-1')).xp,100)
 tick(12)
 slam()
@@ -65,17 +73,17 @@ pause()
 assert.equal(mode,'pause')
 home()
 assert.equal(mode,'menu')
-assert.equal(gainXP(1000),true)
+assert.equal(gainXP(5000),true)
 assert.equal(state.level,5)
-assert.equal(state.xp,560)
+assert.equal(state.xp,1500)
 assert.equal(gainXP(1),false)
-assert.equal(state.xp,560)
+assert.equal(state.xp,1500)
 console.log('OK: tutorial, hits, boss, combo, XP levels, miss, game over, restart, pause and best score')
 `, context)
 
 const corrupted = makeContext({
  best:'not-a-number',coins:null,skin:99,owned:null,sound:'false',
- hits:{},bosses:'3',chain:-1,claimed:null,xp:'80'
+ hits:{},kills:null,bosses:'3',chain:-1,claimed:null,xp:'80',upgrades:null,boosters:null
 })
 vm.runInNewContext(runnableScript + `
 assert.equal(state.skin,0)
@@ -83,7 +91,9 @@ assert.deepEqual(Array.from(state.owned),[0])
 assert.deepEqual(Array.from(state.claimed),[])
 assert.equal(state.sound,true)
 assert.equal(state.xp,0)
-for(const key of ['best','coins','hits','bosses','chain'])assert.equal(state[key],0)
+assert.deepEqual(JSON.parse(JSON.stringify(state.upgrades)),{precision:0,purse:0})
+assert.deepEqual(JSON.parse(JSON.stringify(state.boosters)),{shield:0,magnet:0,focus:0})
+for(const key of ['best','coins','hits','kills','bosses','chain'])assert.equal(state[key],0)
 assert.doesNotThrow(()=>state.owned.includes(0))
 assert.equal(JSON.parse(localStorage.getItem(saveKey)).skin,0)
 `, corrupted.context)
@@ -97,11 +107,14 @@ assert.equal(state.best,125)
 assert.equal(state.coins,42)
 assert.equal(state.skin,2)
 assert.equal(state.hits,15)
+assert.equal(state.kills,15)
 assert.equal(state.bosses,1)
 assert.equal(state.chain,8)
-assert.equal(state.xp,80)
+assert.equal(state.xp,150)
 assert.equal(state.level,2)
+assert.equal(state.xpVersion,2)
 assert.equal(state.sound,false)
+assert.deepEqual(JSON.parse(JSON.stringify(state.upgrades)),{precision:0,purse:0})
 assert.deepEqual(Array.from(state.claimed),['hits','chain','bosses'])
 assert.deepEqual(JSON.parse(localStorage.getItem(saveKey)).claimed,['hits','chain','bosses'])
 `, migrated.context)
@@ -112,6 +125,12 @@ assert.equal(state.skin,0)
 assert.deepEqual(Array.from(state.owned),[0])
 assert.deepEqual(JSON.parse(localStorage.getItem(saveKey)).owned,[0])
 `, unreadable.context)
+
+const maxLevelSave = makeContext({xp:560,level:5})
+vm.runInNewContext(runnableScript + `
+assert.equal(state.xp,1500)
+assert.equal(state.level,5)
+`, maxLevelSave.context)
 
 const keyboard = makeContext()
 vm.runInNewContext(runnableScript + `
@@ -134,10 +153,74 @@ mode='play';assert.equal(press('Enter',true),false);assert.equal(mode,'play')
 `, keyboard.context)
 console.log('OK: corrupted-save recovery, task-claim migration and keyboard mode gating')
 
+const duplicateClaim = makeContext({hits:15,coins:5})
+vm.runInNewContext(runnableScript + `
+assert.equal(claimTask('hits'),true)
+assert.equal(claimTask('hits'),false)
+assert.equal(claimTask('chain'),false)
+assert.equal(claimTask('unknown'),false)
+assert.equal(state.coins,17)
+assert.equal(state.xp,20)
+assert.deepEqual(Array.from(state.claimed),['hits'])
+assert.deepEqual(JSON.parse(localStorage.getItem(saveKey)).claimed,['hits'])
+`, duplicateClaim.context)
+console.log('OK: rapid duplicate task-claim protection')
+
+const economy = makeContext({
+ coins:500,upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}
+})
+vm.runInNewContext(runnableScript + `
+assert.equal(perfectRadius(),.36)
+assert.equal(buyUpgrade('precision'),true)
+assert.equal(buyUpgrade('purse'),true)
+assert.equal(state.coins,290)
+assert.equal(state.upgrades.precision,1)
+assert.equal(state.upgrades.purse,1)
+assert.equal(perfectRadius(),.385)
+assert.equal(buyBooster('shield'),true)
+assert.equal(buyBooster('magnet'),true)
+assert.equal(buyBooster('focus'),true)
+assert.equal(state.coins,25)
+assert.equal(buyBooster('unknown'),false)
+start()
+assert.equal(game.hp,3)
+assert.equal(game.shield,true)
+assert.equal(game.magnetKills,10)
+assert.equal(game.focus,true)
+assert.deepEqual(JSON.parse(localStorage.getItem(saveKey)).boosters,{shield:0,magnet:0,focus:0})
+assert.equal(perfectRadius(),.465)
+game.dist=0;impact()
+assert.equal(state.coins,29)
+assert.equal(game.magnetKills,9)
+for(let i=0;i<4;i++){game.dist=1;impact()}
+assert.equal(state.hits,5)
+assert.equal(state.coins,39)
+assert.equal(game.magnetKills,5)
+const coinsBeforeBoss=state.coins,killsBeforeBoss=state.kills
+game.boss=3;game.dist=0;impact()
+assert.equal(state.coins,coinsBeforeBoss)
+assert.equal(state.kills,killsBeforeBoss)
+assert.equal(game.magnetKills,5)
+game.dist=0;impact()
+assert.equal(state.coins,coinsBeforeBoss)
+assert.equal(state.kills,killsBeforeBoss)
+game.dist=0;impact()
+assert.equal(state.coins,coinsBeforeBoss+24)
+assert.equal(state.kills,killsBeforeBoss+1)
+assert.equal(game.magnetKills,4)
+game.dist=2;game.hp=3;game.shield=true;impact()
+assert.equal(game.hp,3)
+assert.equal(game.shield,false)
+game.dist=1.1;impact()
+assert.equal(game.hp,2)
+`, economy.context)
+console.log('OK: slow XP migration, shop purchases, limited boosters and kill rewards')
+
 const gameRoot = __dirname + '/../Game/'
 const index = fs.readFileSync(gameRoot + 'index.html', 'utf8')
 const manifest = JSON.parse(fs.readFileSync(gameRoot + 'manifest.webmanifest', 'utf8'))
 const serviceWorker = fs.readFileSync(gameRoot + 'service-worker.js', 'utf8')
+assert.ok(fs.existsSync(__dirname + '/../Screenshots/gameplay-v0.3.png'))
 assert.equal(manifest.display, 'standalone')
 assert.equal(manifest.scope, './')
 assert.ok(manifest.icons.some(icon => icon.src === './icon.png'))
@@ -150,3 +233,66 @@ for (const asset of JSON.parse(precache[1])) {
   assert.ok(fs.existsSync(gameRoot + file), `offline asset missing: ${asset}`)
 }
 console.log('OK: installable web app metadata and offline assets')
+
+async function testOfflineUpgrade(){
+ const handlers={},origin='https://game.test',cacheData=new Map()
+ const urlOf=request=>new URL(typeof request==='string'?request:request.url,origin).href
+ function createCache(){
+  const entries=new Map()
+  return {
+   async addAll(assets){for(const asset of assets)entries.set(urlOf(asset),{body:asset})},
+   async put(request,response){entries.set(urlOf(request),response)},
+   async match(request){return entries.get(urlOf(request))||null}
+  }
+ }
+ const caches={
+  async open(name){if(!cacheData.has(name))cacheData.set(name,createCache());return cacheData.get(name)},
+  async keys(){return [...cacheData.keys()]},
+  async delete(name){return cacheData.delete(name)},
+  async match(request){
+   for(const cache of cacheData.values()){
+    const response=await cache.match(request)
+    if(response)return response
+   }
+   return null
+  }
+ }
+ cacheData.set('gribobas-beta-0.2.0',createCache())
+ const savedProgress=JSON.stringify({coins:42,xp:80,hits:15,owned:[0,2]})
+ const storage=new Map([['tipa-gribok-1',savedProgress]])
+ let skipped=false,claimed=false
+ const workerContext={
+  self:{
+   location:{origin},
+   addEventListener(name,handler){handlers[name]=handler},
+   async skipWaiting(){skipped=true},
+   clients:{async claim(){claimed=true}}
+  },
+  caches,fetch:async()=>{throw new Error('offline')},URL,Response,console
+ }
+ vm.runInNewContext(serviceWorker,workerContext)
+ async function dispatch(name,event){
+  let pending
+  event.waitUntil=promise=>{pending=promise}
+  handlers[name](event)
+  await pending
+ }
+ await dispatch('install',{})
+ assert.equal(skipped,true)
+ await dispatch('activate',{})
+ assert.equal(claimed,true)
+ assert.deepEqual(await caches.keys(),['gribobas-beta-0.3.0'])
+ assert.equal(storage.get('tipa-gribok-1'),savedProgress)
+ let offlineResponse
+ handlers.fetch({
+  request:{method:'GET',url:origin+'/',mode:'navigate'},
+  respondWith(promise){offlineResponse=promise}
+ })
+ assert.equal((await offlineResponse).body,'./')
+ assert.equal(storage.get('tipa-gribok-1'),savedProgress)
+}
+
+testOfflineUpgrade().then(
+ ()=>console.log('OK: 0.2-to-0.3 cache upgrade, offline launch and saved progress preservation'),
+ error=>{console.error(error);process.exitCode=1}
+)
