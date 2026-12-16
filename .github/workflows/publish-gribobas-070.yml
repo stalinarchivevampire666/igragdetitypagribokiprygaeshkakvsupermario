@@ -1,0 +1,80 @@
+name: Publish GRIBOBAS 0.7.0
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-gribobas-070.yml'
+permissions:
+  contents: read
+concurrency:
+  group: gribobas-release-070
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test gameplay, build and launch exact ZIP
+        run: |
+          set -euo pipefail
+          node Tests/game.cjs
+          python3 Tests/package-local-vibe.py --version 0.7.0
+          unzip -q dist/GRIBOBAS-0.7.0-Local-Vibe.zip -d dist/unpacked
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+          GRIBOBAS_VERSION=0.7.0 node Tests/local-vibe-05.cjs dist/unpacked/index.html
+          node Tests/local-vibe-browser.cjs dist/unpacked/index.html
+          node Tests/visibility-browser.cjs dist/unpacked/index.html 0.7.0
+          node Tests/soak-browser.cjs dist/unpacked/index.html 0.7.0
+          node Tests/shop-tools-browser.cjs dist/unpacked/index.html
+          GRIBOBAS_HTML=dist/unpacked/index.html node Tests/run-locations.cjs dist/screenshots
+      - name: Verify the uploaded ZIP before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v0.7.0
+          asset=GRIBOBAS-0.7.0-Local-Vibe.zip
+          zip=dist/$asset
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          entry=GRIBOBAS-0.7.0-Local-Vibe.html
+          unzip -p "$zip" index.html > "dist/$entry"
+          (cd dist && sha256sum "$asset" "$entry" > SHA256SUMS.txt)
+          cat > dist/release-notes.md <<'NOTES'
+          ## Что нового
+          - Рост скорости мобов растянут вдвое. Гриб по-прежнему естественно падает 3 секунды; скорость тапа не изменилась.
+          - Новые локации открываются на 1-й, 2-й и 3-й минутах активного забега. Шкалы показывают время до локации и очки до нового типа мобов.
+          - Обычные мобы имеют 1–2 HP, мини-боссы 5 HP, боссы 10 HP. Опасная цель пульсирует красным, показывает треугольник и «ОПАСНО · НЕ БЕЙ». Её нужно пропустить: попадание заканчивает забег.
+          - За реально заработанные на мобах монеты игра показывает анимацию и воспроизводит короткий звон, если звук включён. Награды не менялись.
+          - Пять новых бустеров, сохранение прежних предметов и прогресса; два рекорда сбрасываются только при смене версии.
+          - Музыка и игра останавливаются, когда экран скрыт, и не делают случайный удар при возврате.
+
+          ## Как играть
+          В HTML Local Library импортируй `GRIBOBAS-0.7.0-Local-Vibe.html` из «Файлов». Это тот же `index.html`, что и в полноценном ZIP. Открой импортированный файл, а не предпросмотр прежнего проекта. В меню должна быть метка **v0.7.0**. Не удаляй прежний проект, если нужен остальной прогресс.
+          
+          Сборка проверена офлайн в Chromium на трёх размерах экрана. Импорт 0.7 на физическом iPhone не проверялся.
+          NOTES
+          gh release create "$tag" "$zip" "dist/$entry" dist/SHA256SUMS.txt --draft --target "$GITHUB_SHA" --title 'ГРИБОБАС 0.7' --notes-file dist/release-notes.md
+          mkdir -p dist/redownload
+          gh release download "$tag" --pattern "$asset" --pattern "$entry" --dir dist/redownload
+          gh release download "$tag" --pattern SHA256SUMS.txt --dir dist/redownload
+          (cd dist/redownload && sha256sum --check SHA256SUMS.txt)
+          cmp "dist/$entry" "dist/redownload/$entry"
+          cmp "$zip" "dist/redownload/$asset"
+          unzip -q "dist/redownload/$asset" -d dist/redownload/unpacked
+          GRIBOBAS_VERSION=0.7.0 node Tests/local-vibe-05.cjs dist/redownload/unpacked/index.html
+          node Tests/local-vibe-browser.cjs dist/redownload/unpacked/index.html
+          node Tests/visibility-browser.cjs dist/redownload/unpacked/index.html 0.7.0
+          node Tests/soak-browser.cjs dist/redownload/unpacked/index.html 0.7.0
+          node Tests/shop-tools-browser.cjs dist/redownload/unpacked/index.html
+          GRIBOBAS_HTML=dist/redownload/unpacked/index.html node Tests/run-locations.cjs dist/screenshots
+          gh release edit "$tag" --draft=false --latest
+          gh release view "$tag" --json isDraft,isPrerelease,tagName,url

@@ -4,16 +4,16 @@ const vm = require('node:vm')
 const assert = require('node:assert/strict')
 const files = ['art.js','forest.js','game.js']
 const script = files.map(file => fs.readFileSync(__dirname + '/../Game/' + file, 'utf8')).join('\n')
-const runnableScript = script.replace('resize();requestAnimationFrame(frame)','')
+const runnableScript = script.replace(/\nscheduleFrame\(\)\s*$/,'')
 const summerHatSkin=6,waveHatSkin=7
 function makeContext(saved){
  const values = new Map()
  if(saved!==undefined)values.set('tipa-gribok-1',typeof saved==='string'?saved:JSON.stringify(saved))
  const localStorage = {getItem(key){return values.get(key) ?? null},setItem(key,value){values.set(key,value)}}
- const windowListeners = {}
+ const windowListeners = {}, documentListeners = {}, pointerListeners = {}
  const context = {
-  assert, console, localStorage, windowListeners,
-  document:{querySelector(){return {getContext(){},addEventListener(){}}}, createElement(){return {}},addEventListener(){}},
+  assert, console, localStorage, windowListeners, documentListeners, pointerListeners,
+  document:{hidden:false,getElementById(){return null},querySelector(){return {getContext(){},addEventListener(name,fn){pointerListeners[name]=fn}}}, createElement(){return {}},addEventListener(name,fn){documentListeners[name]=fn}},
   window:{addEventListener(name,listener){windowListeners[name]=listener}}
  }
  return {context,values,windowListeners}
@@ -40,11 +40,13 @@ assert.equal(game.score,25)
 assert.equal(game.coins,1)
 assert.equal(game.chain,1)
 for(let i=1;i<12;i++){
+  // Keep this historical reward fixture deterministic; roster acceptance follows separately.
+  if(i<9){game.enemy={...enemyTiers[0].variants[0],hp:1,tier:0};game.enemyHP=1;game.boss=0}
+  if(i===9)game.boss=3
   game.dist=game.velocity*.115
   slam()
   tick(21)
   assert.equal(game.hits,i+1)
-  if(i===8)assert.equal(game.boss,3)
 }
 assert.equal(state.bosses,1)
 assert.equal(game.hp,3)
@@ -92,7 +94,7 @@ assert.deepEqual(Array.from(state.claimed),[])
 assert.equal(state.sound,true)
 assert.equal(state.xp,0)
 assert.deepEqual(JSON.parse(JSON.stringify(state.upgrades)),{precision:0,purse:0})
-assert.deepEqual(JSON.parse(JSON.stringify(state.boosters)),{shield:0,magnet:0,focus:0})
+assert.deepEqual(JSON.parse(JSON.stringify(state.boosters)),{shield:0,magnet:0,focus:0,dew:0,beacon:0,clock:0,fork:0,compass:0})
 for(const key of ['best','coins','hits','kills','bosses','chain'])assert.equal(state[key],0)
 assert.doesNotThrow(()=>state.owned.includes(0))
 assert.equal(JSON.parse(localStorage.getItem(saveKey)).skin,0)
@@ -187,7 +189,7 @@ assert.equal(game.hp,3)
 assert.equal(game.shield,true)
 assert.equal(game.magnetKills,10)
 assert.equal(game.focus,true)
-assert.deepEqual(JSON.parse(localStorage.getItem(saveKey)).boosters,{shield:0,magnet:0,focus:0})
+assert.deepEqual(JSON.parse(localStorage.getItem(saveKey)).boosters,{shield:0,magnet:0,focus:0,dew:0,beacon:0,clock:0,fork:0,compass:0})
 assert.ok(Math.abs(perfectRadius()-.465)<1e-9)
 game.dist=0;impact()
 assert.equal(state.coins,113)
@@ -400,7 +402,7 @@ async function testOfflineUpgrade(){
  assert.equal(skipped,true)
  await dispatch('activate',{})
  assert.equal(claimed,true)
- assert.deepEqual(await caches.keys(),['gribobas-beta-0.6.0'])
+ assert.deepEqual(await caches.keys(),['gribobas-beta-0.7.0'])
  assert.equal(storage.get('tipa-gribok-1'),savedProgress)
  let offlineResponse
  handlers.fetch({
@@ -412,7 +414,7 @@ async function testOfflineUpgrade(){
 }
 
 testOfflineUpgrade().then(
- ()=>console.log('OK: 0.2-to-0.5 cache upgrade, offline launch and saved progress preservation'),
+ ()=>console.log('OK: 0.2-to-0.7 cache upgrade, offline launch and saved progress preservation'),
  error=>{console.error(error);process.exitCode=1}
 )
 
@@ -433,16 +435,75 @@ state.boosters.shield=2;state.runMode='classic';start();assert.equal(game.shield
 `,feature04.context)
 console.log('OK: beta 0.4 movement, live record, tutorial, skills and classic mode')
 
-const priorRelease = makeContext({recordVersion:'0.5.1',best:420,classicBest:180,coins:99,skin:1,owned:[0,1],sound:false,hits:15,kills:15,bosses:3,xp:420,xpVersion:2,questStage:'done',finds:['pager-x10']})
+const expandedShop=makeContext({coins:500,sound:false,owned:[0,2],skin:2})
 vm.runInNewContext(runnableScript+`
-assert.equal(state.best,0);assert.equal(state.classicBest,0);assert.equal(state.recordVersion,'0.6.0')
+assert.equal(summerHatSkin,6);assert.equal(waveHatSkin,7);assert.equal(caps.length,8)
+assert.equal(buyHat(6),false);assert.equal(buyHat(7),false)
+for(let i=8;i<14;i++)assert.equal(buyHat(i),false)
+assert.equal(buyBooster('dew'),true);assert.equal(buyBooster('beacon'),true)
+state.skin=2;state.runMode='classic';save();start()
+assert.equal(activeEffects(game).length,0);assert.equal(state.boosters.dew,1);assert.equal(state.boosters.beacon,1)
+state.runMode='normal';start()
+assert.equal(state.boosters.dew,0);assert.equal(state.boosters.beacon,0)
+assert.equal(JSON.stringify(activeEffects(game)),JSON.stringify([['dew','1'],['beacon','20с']]))
+game.run=19.2;assert.equal(activeEffects(game).find(x=>x[0]==='beacon')[1],'1с')
+game.run=20;assert.equal(activeEffects(game).some(x=>x[0]==='beacon'),false)
+game.dist=0;impact();assert.equal(game.dew,true)
+game.hp=2;game.dist=.7;impact();assert.equal(game.dew,true);assert.equal(game.hp,2)
+game.dist=0;impact();assert.equal(game.dew,false);assert.equal(game.hp,3)
+assert.equal(activeEffects(game).length,0)
+`,expandedShop.context)
+const shopReload=makeContext(expandedShop.values.get('tipa-gribok-1'))
+vm.runInNewContext(runnableScript+`
+assert.equal(state.skin,2);assert.equal(JSON.stringify(state.owned),'[0,2]')
+assert.ok(!state.owned.includes(6)&&!state.owned.includes(7))
+assert.equal(state.boosters.dew,0);assert.equal(state.boosters.beacon,0)
+`,shopReload.context)
+console.log('OK: shop designs, collectible gates, new effects, classic and persistence')
+
+const toolsShop=makeContext({coins:19,sound:false,owned:[0,2,12],skin:12,hits:17,recordVersion:'0.7.0'})
+vm.runInNewContext(runnableScript+`
+assert.equal(state.skin,0);assert.equal(JSON.stringify(state.owned),'[0,2]')
+assert.equal(buyBooster('clock'),true);assert.equal(state.coins,14)
+assert.equal(buyBooster('fork'),true);assert.equal(state.coins,6)
+assert.equal(buyBooster('compass'),false);state.coins=7
+assert.equal(buyBooster('compass'),true);assert.equal(state.coins,0)
+state.runMode='classic';start()
+assert.equal(activeEffects(game).length,0)
+for(const id of ['clock','fork','compass'])assert.equal(state.boosters[id],1)
+state.runMode='normal';start()
+for(const id of ['clock','fork','compass'])assert.equal(state.boosters[id],0)
+assert.equal(clockInfo(game),72);assert.equal(compassInfo(game).seconds,60)
+game.score=99999;assert.equal(compassInfo(game).seconds,60)
+game.activeRun=59;assert.equal(compassInfo(game).seconds,1)
+game.activeRun=60;assert.equal(compassInfo(game).seconds,60)
+game.activeRun=180;assert.equal(compassInfo(game),null)
+game.activeRun=0
+game.score=0
+const edge=game.velocity*.245;game.dist=edge
+assert.equal(playForkCue(game,edge+1),false);assert.equal(game.forkCues,5)
+state.sound=true;audio={state:'running'};const played=[];note=(...args)=>played.push(args)
+game.enemy={decoy:true};assert.equal(playForkCue(game,edge+1),false)
+game.enemy={decoy:false};assert.equal(playForkCue(game,edge+1),true)
+assert.equal(playForkCue(game,edge+1),false);assert.equal(game.forkCues,4);assert.equal(played[0][0],740)
+game.run=25;assert.equal(clockInfo(game),null)
+game.run=30;game.forkSent=false;assert.equal(playForkCue(game,edge+1),false)
+game.run=35;assert.equal(compassInfo(game),null)
+assert.equal(activeEffects(game).length,0)
+assert.equal(state.coins,0);assert.equal(state.xp,0);assert.equal(state.hits,17)
+`,toolsShop.context)
+console.log('OK: new shop timing tools, cue mute/decoys, expiry and preserved old cosmetics')
+
+const priorRelease = makeContext({recordVersion:'0.6.0',best:420,classicBest:180,coins:99,skin:1,owned:[0,1],sound:false,hits:15,kills:15,bosses:3,xp:420,xpVersion:2,questStage:'done',finds:['pager-x10']})
+vm.runInNewContext(runnableScript+`
+assert.equal(state.best,0);assert.equal(state.classicBest,0);assert.equal(state.recordVersion,'0.7.0')
 assert.equal(state.coins,99);assert.equal(state.xp,420);assert.equal(state.skin,1);assert.ok(state.owned.includes(1));assert.equal(state.questStage,'done');assert.ok(state.finds.includes('pager-x10'));assert.equal(state.tutorialDone,true)
 start();game.dist=0;impact();assert.ok(state.best>0)
 state.runMode='classic';start();game.dist=0;impact();assert.ok(state.classicBest>0)
 `,priorRelease.context)
 const restored = makeContext(priorRelease.values.get('tipa-gribok-1'))
 vm.runInNewContext(runnableScript+`
-assert.ok(state.best>0);assert.ok(state.classicBest>0);assert.equal(state.recordVersion,'0.6.0')
+assert.ok(state.best>0);assert.ok(state.classicBest>0);assert.equal(state.recordVersion,'0.7.0')
 `,restored.context)
 console.log('OK: both records reset on version change but survive reloads of the same version')
 
@@ -450,17 +511,17 @@ const startupBalance=makeContext({sound:false,coins:13})
 vm.runInNewContext(runnableScript+`
 const windowMs=(kills,seconds)=>2100/enemyVelocity(kills,seconds)
 assert.equal(windowMs(0,0),800)
-assert.ok(windowMs(1,1)>=665&&windowMs(1,1)<=675)
-assert.ok(windowMs(3,3)>=590&&windowMs(3,3)<=600)
-assert.ok(windowMs(20,12)>=300&&windowMs(20,12)<=320)
-assert.ok(windowMs(20,24)>=175&&windowMs(20,24)<=190)
+assert.ok(windowMs(1,2)>=665&&windowMs(1,2)<=675)
+assert.ok(windowMs(3,6)>=590&&windowMs(3,6)<=600)
+assert.ok(windowMs(20,24)>=300&&windowMs(20,24)<=320)
+assert.ok(windowMs(20,48)>=175&&windowMs(20,48)<=190)
 const formerVelocity=(kills,t)=>{const a=Math.min(1,t/60),cap=.48+1.62*a*a*(3-2*a);return 2.625+14*(Math.min(t,180)/180)**1.75+2*(1-Math.exp(-Math.max(0,t-180)/60))+cap*(1-Math.exp(-kills*1.42/cap))}
-for(const elapsed of [0,1,3,6,12,24,36,60,180,3600]){
+for(const elapsed of [0,1,3,6,12,24,36,60,72,180,3600]){
  for(const kills of [0,1,3,10,20,50,100]){
   const ms=windowMs(kills,elapsed)
-  assert.ok(Math.abs(ms-2100/formerVelocity(kills,elapsed*5))<.0001)
+  assert.ok(Math.abs(ms-2100/formerVelocity(kills,elapsed*2.5))<.0001)
   assert.ok(ms>=100)
-  if(elapsed===36)assert.ok(ms>=112&&ms<=127)
+  if(elapsed===72)assert.ok(ms>=112&&ms<=127)
  }
 }
 for(const age of [0,15,30,60])for(let k=0;k<9;k++)assert.ok(enemyVelocity(k+1,age)>enemyVelocity(k,age))
@@ -482,7 +543,89 @@ game.boss=1;game.dist=1;impact()
 assert.equal(game.magnetKills,0)
 assert.equal(state.coins,16) // 8 underlying coins, 8 extra: ordinary play does not profit.
 `,ordinaryMagnet.context)
-console.log('OK: 0.6 five-times difficulty clock, 36s window, floor and magnet payback')
+console.log('OK: 0.6 half-rate mob clock, 72s window, floor and magnet payback')
+
+const roster=makeContext({sound:false})
+vm.runInNewContext(runnableScript+`
+const hit=dist=>{game.dist=dist;impact()}
+start();assert.equal(game.enemy.hp,1);assert.equal(game.enemy.shape,'scout')
+game.score=349;hit(0);game.score=349;wave();assert.equal(game.enemy.hp,1)
+hit(0);game.score=5000;wave();assert.equal(game.enemy.hp,2);assert.equal(game.enemy.shape,'miner')
+const saves=state.kills,coins=state.coins;hit(0);assert.equal(game.enemyHP,1);assert.equal(state.kills,saves);assert.equal(state.coins,coins)
+hit(2);assert.equal(game.enemyHP,1);wave();assert.equal(game.enemyHP,1);hit(0);assert.equal(state.kills,saves+1)
+wave();assert.equal(game.enemy.hp,5);assert.equal(game.enemy.shape,'moss')
+for(let i=0;i<4;i++){hit(0);wave();assert.equal(game.enemyHP,4-i)}
+assert.equal(state.bosses,0);assert.equal(state.questStage,'locked')
+hit(0);assert.equal(game.enemyHP,0);assert.equal(state.bosses,0);assert.equal(state.questStage,'locked')
+wave();assert.equal(game.enemy.hp,10);assert.equal(game.enemy.shape,'crown');assert.equal(game.boss,10)
+const beforeBoss=state.bosses;for(let i=0;i<9;i++){hit(0);wave();assert.equal(game.enemyHP,9-i);assert.equal(state.bosses,beforeBoss)}
+hit(0);assert.equal(state.bosses,beforeBoss+1);assert.equal(state.questStage,'antenna');assert.equal(state.best,game.score)
+for(let i=0;i<4&&game.enemy.shape!=='moon';i++){wave();if(game.enemy.shape!=='moon')while(game.enemyHP>0)hit(0)}
+assert.equal(game.enemy.shape,'moon')
+assert.equal(enemyTiers[1].variants.length,2);assert.equal(enemyTiers[2].variants.length,2)
+const normalBest=state.best;state.runMode='classic';start();hit(0)
+assert.equal(state.best,normalBest);assert.equal(state.classicBest,game.score);assert.equal(game.enemy.hp,1)
+`,roster.context)
+console.log('OK: score-gated enemy tiers, no skip, one damage, distinct variants, bosses and classic records')
+
+const decoys=makeContext({sound:false})
+vm.runInNewContext(runnableScript+`
+function nextChoice(score,tier,slot,cooldown){
+ game.score=score;game.enemyTier=tier;game.encounter=slot;game.safeSinceDecoy=cooldown;game.enemyHP=0;game.boss=0;wave()
+}
+start()
+nextChoice(749,1,1,99);assert.equal(Boolean(game.enemy.decoy),false)
+nextChoice(750,1,1,6);assert.equal(Boolean(game.enemy.decoy),false)
+nextChoice(750,1,1,7);assert.equal(game.enemy.decoy,true)
+assert.equal(game.safeSinceDecoy,0)
+const hp=game.hp,kills=state.kills,coins=state.coins,xp=state.xp,normalBest=state.best
+game.dist=-1.4;advance(.02)
+assert.equal(Boolean(game.enemy.decoy),false);assert.equal(game.hp,hp);assert.equal(state.kills,kills)
+nextChoice(750,1,1,7);slam();game.dist=2;impact()
+assert.equal(game.hp,hp);assert.equal(mode,'play');assert.equal(Boolean(game.enemy.decoy),false)
+nextChoice(750,1,1,7);slam();game.dist=0;impact()
+assert.equal(mode,'over');assert.equal(game.hp,0);assert.equal(game.decoyFault,true)
+assert.equal(state.kills,kills);assert.equal(state.coins,coins);assert.equal(state.xp,xp);assert.equal(state.best,normalBest)
+start();nextChoice(2200,3,0,99);assert.equal(game.enemy.hp,10);assert.equal(game.boss,10)
+game.safeSinceDecoy=99;wave();assert.equal(game.enemy.hp,10);assert.equal(Boolean(game.enemy.decoy),false)
+`,decoys.context)
+console.log('OK: rare marked decoy, safe pass and miss, fatal aimed hit without rewards, no boss interruption')
+const lifecycle=makeContext({sound:false})
+vm.runInNewContext(runnableScript+`
+let frames=new Map(),frameNumber=0,cancelCount=0,renderCount=0,resizeCount=0,audioCount=0,resumeCount=0,suspendCount=0
+requestAnimationFrame=fn=>{frames.set(++frameNumber,fn);return frameNumber}
+cancelAnimationFrame=id=>{frames.delete(id);cancelCount++}
+render=()=>{renderCount++};resize=()=>{resizeCount++}
+function nextFrame(ms){const [id,fn]=frames.entries().next().value;frames.delete(id);fn(ms)}
+const pressKey=code=>windowListeners.keydown({code,repeat:false,preventDefault(){}})
+window.AudioContext=function(){
+ audioCount++;this.state='suspended';this.currentTime=0
+ this.resume=()=>{resumeCount++;this.state='running';return Promise.resolve()}
+ this.suspend=()=>{suspendCount++;this.state='suspended';return Promise.resolve()}
+ this.createOscillator=()=>({frequency:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},start(){},stop(){}})
+ this.createGain=()=>({gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}})
+}
+scheduleFrame();scheduleFrame();assert.equal(frames.size,1);nextFrame(100)
+assert.equal(renderCount,1);assert.equal(resizeCount,1)
+pressKey('Space');assert.equal(mode,'play');assert.equal(audioCount,0)
+pointerListeners.pointerdown({isPrimary:true,button:0,clientX:-1,clientY:-1,preventDefault(){}})
+assert.equal(audioCount,0)
+game.phase='fly';nextFrame(116);assert.ok(game.run>0);const beforeHide=game.run
+document.hidden=true;documentListeners.visibilitychange();assert.equal(mode,'pause');assert.equal(framePending,null)
+windowListeners.resize();pressKey('Space');assert.equal(mode,'pause');assert.equal(frames.size,0)
+assert.equal(renderCount,2);assert.equal(resizeCount,1)
+document.hidden=false;documentListeners.visibilitychange();windowListeners.pageshow()
+assert.equal(frames.size,1);nextFrame(80116);assert.equal(resizeCount,2);assert.equal(game.run,beforeHide)
+assert.equal(mode,'pause');assert.equal(resumeCount,0)
+pressKey('Space');assert.equal(mode,'play');assert.equal(audioCount,0)
+sound();assert.equal(audioCount,1);assert.equal(resumeCount,1)
+sound();assert.equal(suspendCount,1);pressKey('Space');assert.equal(resumeCount,1)
+sound();assert.equal(resumeCount,2)
+windowListeners.pagehide();assert.equal(mode,'pause');assert.equal(frames.size,0);assert.equal(suspendCount,2);assert.equal(cancelCount,2)
+windowListeners.pageshow();pressKey('KeyP');assert.equal(mode,'play');assert.equal(resumeCount,3)
+nextFrame(170116);assert.equal(game.run,beforeHide)
+`,lifecycle.context)
+console.log('OK: background frame cancellation, zero resume delta, resize coalescing and gesture-gated audio')
 
 {
  const {context}=makeContext()
@@ -511,3 +654,35 @@ console.log('OK: 0.6 five-times difficulty clock, 36s window, floor and magnet p
  `,context)
  console.log('OK: independent 0.5s ascent, 3s passive descent, auto miss and 115ms manual strike')
 }
+
+const particleCompaction=makeContext({sound:false})
+vm.runInNewContext(runnableScript+`
+start()
+const buffer=game.sparks
+const expired={x:0,y:0,dx:1,dy:1,age:.56}
+const a={x:1,y:2,dx:4,dy:6,age:0}, b={x:3,y:4,dx:8,dy:10,age:.5}
+buffer.push(expired,a,b)
+advance(.02)
+assert.equal(game.sparks,buffer)
+assert.equal(buffer.length,2);assert.equal(buffer[0],a);assert.equal(buffer[1],b)
+assert.equal(a.x,1.08);assert.equal(a.y,2.12);assert.equal(a.dy,18.3);assert.equal(a.age,.02)
+advance(.56)
+assert.equal(game.sparks,buffer);assert.equal(buffer.length,0)
+`,particleCompaction.context)
+console.log('OK: impact particles keep reusable buffer, expiry, draw order and trajectory')
+
+const pacingHud=makeContext({sound:false})
+vm.runInNewContext(runnableScript+`
+start();game.activeRun=30;game.score=175
+assert.equal(unlockMeters(game)[0].value,.5);assert.equal(unlockMeters(game)[1].value,.5)
+game.activeRun=180;game.enemyTier=3;assert.deepEqual(Array.from(unlockMeters(game),m=>m.value),[1,1])
+assert.equal(dangerFlash(0,true),1);assert.equal(dangerFlash(.3125,true),1)
+assert.ok(dangerFlash(0,false)>.9&&dangerFlash(.3125,false)<.25)
+assert.equal(enemyDanger({enemy:{decoy:true}}),true);assert.equal(enemyDanger({enemy:{tier:3}}),false)
+game.enemy={hp:2,tier:1};game.enemyHP=2;game.boss=0
+let soundCalls=0;note=()=>{soundCalls++};state.sound=true
+game.dist=0;impact(true);assert.equal(soundCalls,3);assert.equal(game.coinPopCash,0)
+soundCalls=0;game.dist=0;impact(true);assert.equal(soundCalls,5);assert.equal(game.coinPopCash,1)
+soundCalls=0;state.sound=false;showCoinReward(game,2);assert.equal(soundCalls,0);assert.equal(game.coinPopCash,2)
+`,pacingHud.context)
+console.log('OK: time/score progression HUD, hazard classification and credited coin feedback')
