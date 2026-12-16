@@ -569,6 +569,8 @@ function heart(x,y,s,on){
  if(on)oval(-7,-8,4,2,'#ffa5a1',0,ink,-.5);back()
 }
 function enemyDanger(g){return g.enemy?.decoy===true}
+const reduceDangerMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
+function dangerFlash(t,reduced=reduceDangerMotion){return reduced?1:.57+.38*Math.cos(t*PI*3.2)}
 function unlockMeters(g){
  const here=locationForTime(g.activeRun),region=runLocations[here+1],tier=enemyTiers[g.enemyTier+1],previous=enemyTiers[g.enemyTier]
  return [
@@ -611,6 +613,13 @@ function gameFrame(){
  oval(hx,y,84*scale,10*scale,'#27242572')
  let squish=hit&&g.ok?sin(PI*Math.min(1,g.t/.185)):0
  if(g.dir===-1)place(hx,hat+squish*scale*106,-1,0,1);else place(hx,hat+squish*scale*106)
+ if(enemyDanger(g)){
+  const pulse=dangerFlash(now)
+  place(0,54*scale);fade(pulse)
+  glow(0,0,119*scale,'#ff1626b8')
+  oval(0,0,79*scale,132*scale,null,8*scale,'#ff2535')
+  back()
+ }
  tracker(0,0,scale,0,g.run*1.08,Boolean(g.boss||g.enemy?.tier===3),squish,ready)
  if(g.enemy&&(g.enemy.tier>0||g.enemy.decoy))enemyCrest(0,0,scale,g.enemy)
  back()
@@ -648,7 +657,7 @@ function gameFrame(){
  let bot=Math.min(H*.78+(B-H*.78)*.51,B-42*Math.max(.8,U)-23*U-6)
  if(enemyDanger(g)){
   label('ОПАСНО · НЕ БЕЙ',x,bot-48*U,22*U,'#fff2aa',5*U,ink,W*.9)
-  label('Пропусти: удар закончится поражением',x,bot-24*U,14*U,white,3*U,ink,W*.88)
+  label('Пропусти, чтобы выжить',x,bot-24*U,14*U,white,3*U,ink,W*.88)
  }else if(g.enemy&&g.enemy.tier>0){
   const name=(g.enemy.tier===3?'БОСС · ':g.enemy.tier===2?'МИНИ-БОСС · ':'')+g.enemy.name
   label(name,x,bot-50*U,16*U,g.enemy.color,4*U,ink,W*.88)
