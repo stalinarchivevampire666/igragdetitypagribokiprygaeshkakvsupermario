@@ -1,0 +1,48 @@
+// Run from the repository root with Node.js. Rendering is disabled.
+const fs = require('node:fs')
+const vm = require('node:vm')
+const assert = require('node:assert/strict')
+const files = ['art.js','forest.js','game.js']
+const script = files.map(file => fs.readFileSync(__dirname + '/../Game/' + file, 'utf8')).join('\n')
+const context = {assert, console, document:{querySelector(){return {getContext(){},addEventListener(){}}}, createElement(){return {}},addEventListener(){}},window:{addEventListener(){}}}
+vm.runInNewContext(script.replace('resize();requestAnimationFrame(frame)','') + `
+function tick(n){for(let i=0;i<n;i++)advance(1/60)}
+start()
+tick(220)
+assert.equal(game.hp,3)
+assert.equal(game.dist,0)
+slam()
+tick(21)
+assert.equal(game.score,25)
+assert.equal(game.coins,2)
+assert.equal(game.chain,1)
+for(let i=1;i<12;i++){
+  game.t=game.sec-1/60
+  tick(1)
+  slam()
+  tick(21)
+  assert.equal(game.hits,i+1)
+  if(i===8)assert.equal(game.boss,3)
+}
+assert.equal(state.bosses,1)
+assert.equal(game.hp,3)
+assert.equal(game.chain,12)
+assert.equal(game.score,2625)
+assert.equal(game.coins,30)
+tick(12)
+slam()
+tick(10)
+assert.equal(game.hp,2)
+assert.equal(game.chain,0)
+for(let i=0;i<720 && mode==='play';i++)tick(1)
+assert.equal(mode,'over')
+start()
+assert.equal(game.hp,3)
+assert.equal(game.score,0)
+assert.equal(state.best,2625)
+pause()
+assert.equal(mode,'pause')
+home()
+assert.equal(mode,'menu')
+console.log('OK: tutorial, hits, boss, combo, miss, game over, restart, pause and best score')
+`, context)
