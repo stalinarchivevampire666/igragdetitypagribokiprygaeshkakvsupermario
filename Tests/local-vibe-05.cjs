@@ -5,6 +5,7 @@ const {chromium}=require('playwright')
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']})
  const input=pathToFileURL(path.resolve(process.argv[2])).href
+ const version=process.env.GRIBOBAS_VERSION||'0.5.0'
  const output=process.argv[3]&&path.resolve(process.argv[3])
  if(output)fs.mkdirSync(output,{recursive:true})
  try {
@@ -16,10 +17,10 @@ const {chromium}=require('playwright')
    await page.goto(input)
    await page.waitForFunction(()=>typeof render==='function')
    await page.evaluate(()=>document.fonts.ready)
-   assert.equal(await page.locator('#build-version').innerText(),'v'+(process.env.GRIBOBAS_VERSION||'0.5.0'))
-   const photo=async name=>{if(output&&width===390)await page.screenshot({path:path.join(output,'v0.5-'+name+'.png')})}
+   assert.equal(await page.locator('#build-version').innerText(),'v'+version)
+   const photo=async name=>{if(output&&width===390)await page.screenshot({path:path.join(output,'v'+version+'-'+name+'.png')})}
    await page.keyboard.press('Space')
-   if (process.env.GRIBOBAS_VERSION === '0.6.0') {
+   if (['0.6.0','0.7.0'].includes(process.env.GRIBOBAS_VERSION)) {
     const pace = await page.evaluate(()=>{
      start()
      const initial=2100/game.velocity
@@ -33,7 +34,7 @@ const {chromium}=require('playwright')
     assert.deepEqual({initial:pace.initial,moving:pace.moving},{initial:800,moving:true})
     assert.ok(pace.at36>=112&&pace.at36<=127)
     assert.ok(pace.late>=100&&pace.late<=103)
-    console.log('0.6 actual packaged pacing',width+'x'+height,JSON.stringify(pace))
+    console.log(version+' actual packaged pacing',width+'x'+height,JSON.stringify(pace))
     await page.evaluate(()=>{localStorage.removeItem(saveKey);home()})
     await page.reload()
     await page.waitForFunction(()=>mode==='menu')
@@ -78,7 +79,7 @@ const {chromium}=require('playwright')
    assert.deepEqual(network,[])
    assert.deepEqual(errors,[])
    await ctx.close()
-   console.log('0.5 packaged ZIP offline',width+'x'+height,stateSequence.join(' → '),reloaded.finds.join(', '))
+   console.log(version+' packaged ZIP offline',width+'x'+height,stateSequence.join(' → '),reloaded.finds.join(', '))
   }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
