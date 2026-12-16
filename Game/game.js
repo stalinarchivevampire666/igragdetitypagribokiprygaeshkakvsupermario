@@ -1,11 +1,39 @@
 'use strict'
 const canvas=document.querySelector('#game'), sky=document.createElement('canvas'), screenCtx=canvas.getContext('2d',{alpha:false})
+const tasks=[
+ {id:'hits',stat:'hits',goal:15,text:'Попади по 15 шляпам',coins:12,xp:20},
+ {id:'chain',stat:'chain',goal:8,text:'Собери комбо ×8',coins:20,xp:30},
+ {id:'bosses',stat:'bosses',goal:3,text:'Одолей 3 боссов',coins:35,xp:40}
+]
+// Keep this 0.2 task order to migrate previously saved numeric claim indexes.
+const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
 const saveKey='tipa-gribok-1', xpForLevel=[0,80,200,360,560], state={best:0,coins:0,skin:0,owned:[0],sound:true,hits:0,bosses:0,chain:0,claimed:[],xp:0,level:1}
-try{Object.assign(state,JSON.parse(localStorage.getItem(saveKey)))}catch{}
+try{
+ const saved=JSON.parse(localStorage.getItem(saveKey))
+ if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
+  for(const key of Object.keys(state)){
+   if(Object.prototype.hasOwnProperty.call(saved,key))state[key]=saved[key]
+  }
+ }
+}catch{}
+for(const key of ['best','coins','hits','bosses','chain']){
+ if(!Number.isSafeInteger(state[key])||state[key]<0)state[key]=0
+}
+state.skin=Number.isSafeInteger(state.skin)&&state.skin>=0&&state.skin<caps.length?state.skin:0
+state.owned=Array.isArray(state.owned)
+ ?[...new Set(state.owned.filter(skin=>Number.isSafeInteger(skin)&&skin>=0&&skin<caps.length))]
+ :[]
+if(!state.owned.includes(0))state.owned.unshift(0)
+if(!state.owned.includes(state.skin))state.skin=0
+state.sound=typeof state.sound==='boolean'?state.sound:true
+state.claimed=Array.isArray(state.claimed)
+ ?[...new Set(state.claimed.map(id=>Number.isSafeInteger(id)?legacyTaskIds[id]:id).filter(id=>taskIds.has(id)))]
+ :[]
 state.xp=Number.isSafeInteger(state.xp)?Math.max(0,Math.min(state.xp,xpForLevel[4])):0
 function levelForXP(xp){let level=1;while(level<xpForLevel.length&&xp>=xpForLevel[level])level++;return level}
 state.level=levelForXP(state.xp)
 const save=()=>{try{localStorage.setItem(saveKey,JSON.stringify(state))}catch{}}
+save()
 function gainXP(amount){
  let previous=state.level,gained=Math.min(amount,xpForLevel[4]-state.xp)
  state.xp+=gained
@@ -101,7 +129,6 @@ function motes(){
   place(x,y);fade(.57+.36*sin(i+now*2));oval(0,0,r,r,'#fff78b');back()
  }
 }
-const tasks=[['hits',15,'Попади по 15 шляпам',12,20],['chain',8,'Собери комбо ×8',20,30],['bosses',3,'Одолей 3 боссов',35,40]]
 function menu(){
  const h=B-T,w=R-L,x=L+w*(land?.281:.5),f=land?1.10:.83
  const ax=L+w*(land?.737:.5),ay=T+h*(land?.50:.506)
@@ -138,7 +165,7 @@ function menu(){
  roundBtn(x-105*U,n,'skin',()=>{mode='shop';viewSkin=state.skin},U,'Шляпки')
  roundBtn(x,n,'tasks',()=>mode='tasks',U,'Задания')
  roundBtn(x+105*U,n,'?',()=>mode='help',U,'Правила')
- if(tasks.some(([k,v],i)=>state[k]>=v&&!state.claimed.includes(i)))oval(x+19*U,n-18*U,7*U,7*U,'#ff453a',2,white)
+ if(tasks.some(task=>state[task.stat]>=task.goal&&!state.claimed.includes(task.id)))oval(x+19*U,n-18*U,7*U,7*U,'#ff453a',2,white)
  balance();roundBtn(R-34*Math.max(.86,U),T+34*Math.max(.86,U),'sound',sound,Math.max(.86,U))
 }
 
@@ -310,11 +337,11 @@ function panel(){
     state.skin=viewSkin;save();home()
   },owned||state.coins>=price,279)
  }else if(mode==='tasks'){
-  tasks.forEach(([key,goal,txt,prize,xp],i)=>{
-    let yy=-119+i*98,earned=state.claimed.includes(i),ready=state[key]>=goal
-    tag(txt,yy,19)
-    if(ready&&!earned)btn(yy+39,'Забрать  +'+prize+' монет, '+xp+' XP',()=>{state.claimed.push(i);state.coins+=prize;gainXP(xp);save();note(1046)},false,270)
-    else tag(earned?'Получено  +'+prize+' монет · +'+xp+' XP':state[key]+' / '+goal+' · +'+prize+' монет · +'+xp+' XP',yy+34,16,gold)
+   tasks.forEach((task,i)=>{
+    let yy=-119+i*98,earned=state.claimed.includes(task.id),ready=state[task.stat]>=task.goal
+    tag(task.text,yy,19)
+    if(ready&&!earned)btn(yy+39,'Забрать  +'+task.coins+' монет, '+task.xp+' XP',()=>{state.claimed.push(task.id);state.coins+=task.coins;gainXP(task.xp);save();note(1046)},false,270)
+    else tag(earned?'Получено  +'+task.coins+' монет · +'+task.xp+' XP':state[task.stat]+' / '+task.goal+' · +'+task.coins+' монет · +'+task.xp+' XP',yy+34,16,gold)
   })
   tag('Монеты  '+state.coins,177,20)
  }
@@ -343,7 +370,12 @@ canvas.addEventListener('pointermove',e=>canvas.style.cursor=mode==='play'||targ
 window.addEventListener('keydown',e=>{
  if(e.repeat)return
  if(e.code==='Escape'||e.code==='KeyP'){if(mode==='pause')mode='play';else if(mode==='play')pause();else home()}
- if(e.code==='Space'||e.code==='Enter'){e.preventDefault();unlock();if(mode==='play')slam();else if(mode==='pause')mode='play';else start()}
+ if((e.code==='Space'||e.code==='Enter')&&['menu','over','play','pause'].includes(mode)){
+  e.preventDefault();unlock()
+  if(mode==='play')slam()
+  else if(mode==='pause')mode='play'
+  else start()
+ }
 })
 window.addEventListener('resize',resize)
 window.addEventListener('pagehide',pause)
