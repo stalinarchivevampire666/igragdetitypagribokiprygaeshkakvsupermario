@@ -495,6 +495,27 @@ assert.equal(state.coins,0);assert.equal(state.xp,0);assert.equal(state.hits,17)
 `,toolsShop.context)
 console.log('OK: new shop timing tools, cue mute/decoys, expiry and preserved old cosmetics')
 
+const settingsProfile=makeContext({sound:false,best:55,coins:40,musicVolume:-9,sfxVolume:172,tapHint:'bad',visualEffects:'bad',recordVersion:'0.7.0'})
+vm.runInNewContext(runnableScript+`
+assert.equal(state.tapHint,'first');assert.equal(state.musicVolume,0);assert.equal(state.sfxVolume,100);assert.equal(state.visualEffects,true);assert.equal(state.best,55);assert.equal(state.coins,40)
+assert.equal(channelVolume('sfx'),0);assert.equal(channelVolume('music'),0);state.sound=true
+assert.equal(channelVolume('sfx'),1);assert.equal(channelVolume('music'),0)
+changeAudioLevel('sfxVolume',-30);changeAudioLevel('musicVolume',40)
+assert.equal(channelVolume('sfx'),.7);assert.equal(channelVolume('music'),.4)
+start();assert.equal(showTapHint(game),true);slam();assert.equal(showTapHint(game),false)
+start();assert.equal(showTapHint(game),true);cycleTapHint();assert.equal(showTapHint(game),false)
+cycleTapHint();slam();assert.equal(showTapHint(game),true)
+state.visualEffects=false;game.dist=0;impact();assert.equal(game.sparks.length,0);assert.ok(game.score>0)
+pause();openSettings();assert.equal(mode,'settings');closeSettings();assert.equal(mode,'pause')
+save()
+`,settingsProfile.context)
+const settingsReload=makeContext(settingsProfile.values.get('tipa-gribok-1'))
+vm.runInNewContext(runnableScript+`
+assert.equal(state.musicVolume,40);assert.equal(state.sfxVolume,70)
+assert.equal(state.visualEffects,false);assert.equal(state.tapHint,'always')
+`,settingsReload.context)
+console.log('OK: hint modes, settings persistence, independent sound and reduced FX')
+
 const priorRelease = makeContext({recordVersion:'0.6.0',best:420,classicBest:180,coins:99,skin:1,owned:[0,1],sound:false,hits:15,kills:15,bosses:3,xp:420,xpVersion:2,questStage:'done',finds:['pager-x10']})
 vm.runInNewContext(runnableScript+`
 assert.equal(state.best,0);assert.equal(state.classicBest,0);assert.equal(state.recordVersion,'0.7.0')

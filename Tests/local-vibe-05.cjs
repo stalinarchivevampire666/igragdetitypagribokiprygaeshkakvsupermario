@@ -15,7 +15,10 @@ const {chromium}=require('playwright')
    page.on('pageerror',e=>errors.push(e.message))
    page.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url())})
    await page.goto(input)
-   await page.waitForFunction(()=>typeof render==='function')
+   // Menu state exists before the first RAF lays out the canvas after navigation.
+   const waitForReadyMenu=()=>page.waitForFunction(()=>typeof render==='function'&&mode==='menu'
+     &&[W,H,U].every(n=>Number.isFinite(n)&&n>0)&&(typeof needsResize==='undefined'||!needsResize))
+   await waitForReadyMenu()
    await page.evaluate(()=>document.fonts.ready)
    assert.equal(await page.locator('#build-version').innerText(),'v'+version)
    const photo=async name=>{if(output&&width===390)await page.screenshot({path:path.join(output,'v'+version+'-'+name+'.png')})}
@@ -38,7 +41,7 @@ const {chromium}=require('playwright')
     console.log(version+' actual packaged pacing',width+'x'+height,JSON.stringify(pace))
     await page.evaluate(()=>{localStorage.removeItem(saveKey);home()})
     await page.reload()
-    await page.waitForFunction(()=>mode==='menu')
+    await waitForReadyMenu()
     await page.keyboard.press('Space')
    }
    const stateSequence=await page.evaluate(()=>{

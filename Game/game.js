@@ -31,7 +31,7 @@ const boosterCatalog=[
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
 const SCORE_VERSION='0.7.0'
 const saveKey='tipa-gribok-1', legacyXPForLevel=[0,80,200,360,560], xpForLevel=[0,150,400,850,1500],
- state={best:0,classicBest:0,recordVersion:'',runMode:'normal',skill:'none',coins:0,skin:0,owned:[0],sound:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,tutorialDone:false,questStage:'locked',finds:[],upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
+ state={best:0,classicBest:0,recordVersion:'',runMode:'normal',skill:'none',coins:0,skin:0,owned:[0],sound:true,tapHint:'first',musicVolume:100,sfxVolume:100,visualEffects:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,tutorialDone:false,questStage:'locked',finds:[],upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
 try{
  const saved=JSON.parse(localStorage.getItem(saveKey))
  if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
@@ -66,6 +66,10 @@ if(state.questStage==='done'){
 }
 if(!state.owned.includes(state.skin))state.skin=0
 state.sound=typeof state.sound==='boolean'?state.sound:true
+const tapHintChoices=[['first','До первого тапа'],['off','Скрыть'],['always','Всегда']]
+if(!tapHintChoices.some(([id])=>id===state.tapHint))state.tapHint='first'
+for(const key of ['musicVolume','sfxVolume'])state[key]=Number.isFinite(state[key])?Math.round(clamp(state[key],0,100)):100
+state.visualEffects=typeof state.visualEffects==='boolean'?state.visualEffects:true
 state.claimed=Array.isArray(state.claimed)
  ?[...new Set(state.claimed.map(id=>Number.isSafeInteger(id)?legacyTaskIds[id]:id).filter(id=>taskIds.has(id)))]
  :[]
@@ -194,20 +198,23 @@ function unlock(){
 function suspendSound(){
  try{if(audio&&audio.state!=='closed'&&audio.state!=='suspended')audio.suspend().catch(()=>{})}catch{}
 }
-function note(freq,dur=.1,type='sine',v=.08,wait=0,end=freq){
- if(!audio||!state.sound||!screenActive()||audio.state!=='running')return
+function channelVolume(channel){return state.sound?(channel==='music'?state.musicVolume:state.sfxVolume)/100:0}
+function note(freq,dur=.1,type='sine',v=.08,wait=0,end=freq,channel='sfx'){
+ const volume=channelVolume(channel)
+ if(!audio||!volume||!screenActive()||audio.state!=='running')return
+ v=Math.max(.0001,v*volume)
  let time=audio.currentTime+wait,o=audio.createOscillator(),g=audio.createGain()
  o.type=type;o.frequency.setValueAtTime(freq,time);o.frequency.exponentialRampToValueAtTime(end,time+dur)
  g.gain.setValueAtTime(.0001,time);g.gain.exponentialRampToValueAtTime(v,time+.008);g.gain.exponentialRampToValueAtTime(.0001,time+dur)
  o.connect(g);g.connect(audio.destination);o.start(time);o.stop(time+dur+.02)
 }
 function music(){
- if(!audio||!state.sound||!screenActive()||audio.state!=='running'||audio.currentTime<nextBeat)return
+ if(!audio||!channelVolume('music')||!screenActive()||audio.state!=='running'||audio.currentTime<nextBeat)return
  let i=beat++%32;nextBeat=audio.currentTime+.148
  let root=[196,146.83,164.81,130.81][Math.floor(i/8)]
- if(i%4===0)note(135,.2,'sine',.065,0,46)
- if([0,3,5].includes(i%8))note(root/2,.27,'triangle',.057)
- if(i%2===0)note(root*[2,3,4,3,2,4,3,4][i/2%8],.12,'sine',.016)
+ if(i%4===0)note(135,.2,'sine',.065,0,46,'music')
+ if([0,3,5].includes(i%8))note(root/2,.27,'triangle',.057,0,root/2,'music')
+ if(i%2===0){const melody=root*[2,3,4,3,2,4,3,4][i/2%8];note(melody,.12,'sine',.016,0,melody,'music')}
 }
 function label(txt,x,y,size,c=white,edge=0,b=ink,max=5000){
  ctx.font='700 '+size+'px Game, Arial, sans-serif'
@@ -237,7 +244,7 @@ function compassInfo(g){
  return next?{name:next.name,seconds:Math.ceil(next.at-g.activeRun)}:null
 }
 function playForkCue(g,previousDist){
- if(g.classic||g.enemy?.decoy||g.forkSent||g.forkCues<=0||!(g.forkUntil>g.run)||!state.sound||!screenActive()||audio?.state!=='running')return false
+ if(g.classic||g.enemy?.decoy||g.forkSent||g.forkCues<=0||!(g.forkUntil>g.run)||!channelVolume('sfx')||!screenActive()||audio?.state!=='running')return false
  const threshold=g.velocity*.245
  if(!(previousDist>threshold&&g.dist<=threshold&&g.dist>=g.velocity*.065))return false
  g.forkSent=true;g.forkCues--;note(740,.08,'triangle',.12)
@@ -253,7 +260,7 @@ function activeEffects(g){
  if(g.beaconUntil>g.run)rows.push(['beacon',Math.ceil(g.beaconUntil-g.run)+'с'])
  const clock=clockInfo(g),compass=compassInfo(g)
  if(clock!==null)rows.push(['clock',Math.ceil(g.clockUntil-g.run)+'с'])
- if(g.forkCues>0&&g.forkUntil>g.run)rows.push(['fork',state.sound?g.forkCues+'·'+Math.ceil(g.forkUntil-g.run)+'с':'без зв.'])
+ if(g.forkCues>0&&g.forkUntil>g.run)rows.push(['fork',channelVolume('sfx')?g.forkCues+'·'+Math.ceil(g.forkUntil-g.run)+'с':'без зв.'])
  if(compass)rows.push(['compass',Math.ceil(g.compassUntil-g.run)+'с'])
  if(g.skill==='mycelium'&&!g.myceliumUsed)rows.push(['mycelium','1'])
  if(g.skill==='collector')rows.push(['collector',(g.preciseStreak||0)+'/3'])
@@ -272,7 +279,10 @@ function drawEffects(g,cx,cy,q){
  })
 }
 function icon(name){
- if(name==='sound'){
+ if(name==='settings'){
+  for(let i=0;i<8;i++){const a=i*PI/4;line(9*cos(a),9*sin(a),15*cos(a),15*sin(a),'#d8fbef',4)}
+  oval(0,0,10,10,null,4,'#d8fbef');oval(0,0,4,4,'#f6d982')
+ }else if(name==='sound'){
   paint('M-15 -6L-8 -6L1 -14L1 14L-8 6L-15 6Z',white,2)
   paint(state.sound?'M6 -6Q12 0 6 6M11 -11Q21 0 11 11':'M6 -6L16 6M6 6L16 -6',null,3.3,white)
  }else if(name==='shield'||name==='mycelium'){
@@ -341,7 +351,18 @@ function sound(){
  if(state.sound){unlock();note(740)}
  else suspendSound()
 }
+let settingsReturn='menu'
+function openSettings(){settingsReturn=mode==='pause'?'pause':'menu';mode='settings'}
+function closeSettings(){mode=settingsReturn}
+function cycleTapHint(){const i=tapHintChoices.findIndex(([id])=>id===state.tapHint);state.tapHint=tapHintChoices[(i+1)%tapHintChoices.length][0];save()}
+function changeAudioLevel(key,delta){
+ if(key!=='musicVolume'&&key!=='sfxVolume')return
+ state[key]=clamp(state[key]+delta,0,100);save()
+ if(key==='sfxVolume')note(620,.09,'triangle',.1)
+}
+function showTapHint(g){return state.tapHint==='always'||(state.tapHint==='first'&&!g.hintTapped)}
 function motes(){
+ if(!state.visualEffects)return
  for(let i=0;i<42;i++){
   let x=(i*.618034%1)*W+9*sin(i+now),y=H-((i*129.1+now*(6+i%10))%H),r=U*(1.4+i%4*.6)
   place(x,y);fade(.57+.36*sin(i+now*2));oval(0,0,r,r,'#fff78b');back()
@@ -388,7 +409,7 @@ function menu(){
  roundBtn(x+80*navU,n,'collection',()=>mode='collection',navU,'Находки')
  roundBtn(x+160*navU,n,'?',()=>mode='help',navU,'Правила')
  if(tasks.some(task=>state[task.stat]>=task.goal&&!state.claimed.includes(task.id)))oval(x-61*navU,n-18*navU,7*navU,7*navU,'#ff453a',2,white)
- balance();roundBtn(R-34*Math.max(.86,U),T+34*Math.max(.86,U),'sound',sound,Math.max(.86,U))
+ balance();roundBtn(R-34*Math.max(.86,U),T+34*Math.max(.86,U),'settings',openSettings,Math.max(.86,U))
  button((L+R)/2,T+39*U,132,'Режим / навыки',()=>mode='skills',false,.74*U)
 }
 
@@ -406,7 +427,7 @@ function start(){
  if(shield)state.boosters.shield--
  if(magnet)state.boosters.magnet--
  if(focus)state.boosters.focus--
- game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,enemy:null,enemyHP:0,enemyTier:0,enemyVariant:[0,0,0,0],encounter:0,safeSinceDecoy:0,manualStrike:false,decoyFault:false,kills:0,recordBroken:false,phase:'fly',heroAge:0,manualImpact:false,sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus,dew,beaconUntil:beacon?20:0,clockUntil:clock?25:0,forkUntil:fork?30:0,forkCues:fork?5:0,forkSent:false,activeRun:0,coinPopUntil:0,coinPopCash:0,compassUntil:compass?35:0}
+ game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,enemy:null,enemyHP:0,enemyTier:0,enemyVariant:[0,0,0,0],encounter:0,safeSinceDecoy:0,manualStrike:false,decoyFault:false,kills:0,recordBroken:false,hintTapped:false,phase:'fly',heroAge:0,manualImpact:false,sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus,dew,beaconUntil:beacon?20:0,clockUntil:clock?25:0,forkUntil:fork?30:0,forkCues:fork?5:0,forkSent:false,activeRun:0,coinPopUntil:0,coinPopCash:0,compassUntil:compass?35:0}
  if(shield||magnet||focus||dew||beacon||clock||fork||compass)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
@@ -450,6 +471,7 @@ function wave(){
 }
 function slam(){
  let g=game
+ g.hintTapped=true
  if(g.phase!=='fly')return
  g.phase='drop';g.from=flight(g);g.t=0;g.train=false;g.manualStrike=true
  note(620,.105,'triangle',.128,0,105)
@@ -533,7 +555,7 @@ function impact(manual=true){
   if(g.skill==='mycelium'&&!g.myceliumUsed){g.myceliumUsed=true;g.text+=' · Мицелий'}else g.chain=0
   note(210,.32,'triangle',.16,0,65);native('impact','miss')
  }
- for(let i=0;i<24;i++){
+ for(let i=0;i<(state.visualEffects?24:0);i++){
    let ang=Math.random()*PI*2,power=80+Math.random()*245
    g.sparks.push({x:0,y:0,dx:power*cos(ang),dy:power*sin(ang)-145,age:0,c:g.ok?[white,gold,'#ff8153','#fcff92'][i%4]:'#ff714c',size:3+Math.random()*10})
  }
@@ -620,7 +642,8 @@ function gameFrame(){
  if(strike){const from=heroBase-(heroBase-heroTop)*g.from;hy=from+(fy-from)*Math.min(1,g.t/.115)**2}
  if(strikeImpact&&!g.ok)hy=y
  if(strikeImpact&&g.ok)hy=fy+scale*85*sin(Math.min(1,g.t/.185)*PI)
- place(sin(now*157)*u*g.shake,cos(now*197)*u*g.shake)
+ const shake=state.visualEffects?g.shake:0
+ place(sin(now*157)*u*shake,cos(now*197)*u*shake)
  if(g.boss){ctx.fillStyle='#80026736';ctx.fillRect(0,0,W,H)}
  drawDangerBanner(g)
  
@@ -659,7 +682,7 @@ function gameFrame(){
  if(ready&&!hit)glow(x,hy-45*u,96*u,'#fbff72cf')
  hero(x,hy-46*u,.5*u,strikeImpact?.07:sin(g.run*5)*.11,g.run,state.skin,1-squish*.16,strikeImpact&&!g.ok?1:0)
  if(g.pop>0)label(g.text,x,T+(B-T)*.21-(.63-g.pop)*40*u,25*u,g.ok?gold:'#ff9d87',6*u,ink,W*.87)
- for(let p of g.sparks){place(x+p.x*u,fy+p.y*u,u);fade(1-p.age/.57);star(0,0,p.size,p.c,p.age*8,1,ink,5,.55);back()}
+ if(state.visualEffects)for(let p of g.sparks){place(x+p.x*u,fy+p.y*u,u);fade(1-p.age/.57);star(0,0,p.size,p.c,p.age*8,1,ink,5,.55);back()}
  back()
  let q=Math.max(.82,U)
  for(let i=0;i<3;i++)heart(L+(27+i*34)*q,T+32*q,.79*q,g.hp>i)
@@ -686,7 +709,7 @@ function gameFrame(){
   place(L+44*U,T+130*U,pulse);star(0,0,13,gold,now*1.8,2,ink,4,.45);back()
   label('СИГНАЛ',L+92*U,T+130*U,13*U,gold,3*U,ink,92*U)
  }
- let txt=g.enemy?.decoy?'':hit?(g.ok?'Ещё!':'Попробуй снова'):ready?(perfect?'БЕЙ!':'ЖМИ!'):!state.tutorialDone?'Жми, когда шляпа под тобой':''
+ let txt=g.enemy?.decoy||!showTapHint(g)?'':hit?(g.ok?'Ещё!':'Попробуй снова'):ready?(perfect?'БЕЙ!':'ЖМИ!'):!state.tutorialDone?'Жми, когда шляпа под тобой':''
  let w=(ready&&!hit?171:333)*U
  if(txt){box(x-w/2,bot-21*U,w,44*U,21*U,ready&&!hit?'#ccfc4f':'#101b36dc',3*U,ink)
  label(txt,x,bot+2*U,(ready&&!hit?27:18)*U,ready&&!hit?ink:white,0,ink,w-16*U)}
@@ -713,7 +736,7 @@ function panel(){
  box(-175,-232,350,469,34,'#0c182e',5)
  box(-175,-239,350,469,34,grad(-238,226,'#12666f','#09394c','#12243f'),5)
  box(-167,-231,334,453,27,null,2,'#469d98')
- let title={skills:'Режим и навыки',tasks:'Задания',quest:'Квест',collection:'Найденное',shop:'Магазин',help:'Как играть',pause:'Пауза',over:game&&game.score>game.record?'Новый рекорд!':'Игра окончена'}[mode]
+ let title={settings:'Настройки',skills:'Режим и навыки',tasks:'Задания',quest:'Квест',collection:'Найденное',shop:'Магазин',help:'Как играть',pause:'Пауза',over:game&&game.score>game.record?'Новый рекорд!':'Игра окончена'}[mode]
  label(title,0,-184,31,gold,6,ink,288)
  back()
  const btn=(yy,t,f,p=false,w=257)=>button(x,y+s*yy,w,t,f,p,s)
@@ -739,10 +762,25 @@ function panel(){
   if(state.bosses){tag(skill[2],30,15,gold);btn(82,'Сменить навык',()=>{state.skill=skills[(skills.findIndex(s=>s[0]===state.skill)+1)%skills.length][0];save()},false,280)}
   tag('Смена бесплатна. В классике навыки отключены.',139,13)
   btn(191,'В меню',home)
+ }else if(mode==='settings'){
+  tag('Подсказка внизу',-136,16,gold)
+  btn(-98,tapHintChoices.find(([id])=>id===state.tapHint)[1],cycleTapHint,false,248)
+  const volumeRow=(key,text,yy)=>{
+   tag(text,yy-23,16,gold)
+   tag(state[key]+'%',yy+5,23)
+   button(x-108*s,y+s*(yy+6),55,'−',()=>changeAudioLevel(key,-10),false,s)
+   button(x+108*s,y+s*(yy+6),55,'+',()=>changeAudioLevel(key,10),false,s)
+  }
+  volumeRow('musicVolume','Музыка',-25)
+  volumeRow('sfxVolume','Звуковые эффекты',54)
+  tag('Визуальные эффекты',107,14,gold)
+  button(x-82*s,y+145*s,142,state.visualEffects?'Визуал: вкл.':'Визуал: выкл.',()=>{state.visualEffects=!state.visualEffects;save()},false,s)
+  button(x+82*s,y+145*s,142,state.sound?'Звук: вкл.':'Звук: выкл.',sound,false,s)
+  btn(214,'НАЗАД',closeSettings,true,162)
  }else if(mode==='pause'){
   tag('Счёт  '+game.score,-101,27)
   btn(-25,'ДАЛЬШЕ',()=>mode='play',true)
-  btn(61,state.sound?'Звук включён':'Звук выключен',sound)
+  btn(61,'Настройки',openSettings)
   btn(147,'В меню',home)
  }else if(mode==='help'){
   hero(x,y-66*s,.41*s,.1,now,state.skin)
@@ -835,7 +873,7 @@ function panel(){
   tag(state.finds.length+' / '+collectionEntries.length+' находки',157,15,gold)
   btn(198,'В меню',home)
  }
- if(!['pause','over'].includes(mode))roundBtn(x+153*s,y-213*s,'×',home,s)
+ if(!['pause','over'].includes(mode))roundBtn(x+153*s,y-213*s,'×',mode==='settings'?closeSettings:home,s)
 }
 function replayFrame(){
  ctx.fillStyle='#06142ce8';ctx.fillRect(0,0,W,H)
@@ -908,7 +946,7 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',e=>canvas.style.cursor=mode==='play'||target(e.clientX,e.clientY)?'pointer':'default')
 window.addEventListener('keydown',e=>{
  if(e.repeat||!screenActive())return
- if(e.code==='Escape'||e.code==='KeyP'){if(mode==='pause'){unlock();mode='play'}else if(mode==='play')pause();else if(mode==='replay')finishReplay();else home()}
+ if(e.code==='Escape'||e.code==='KeyP'){if(mode==='pause'){unlock();mode='play'}else if(mode==='play')pause();else if(mode==='replay')finishReplay();else if(mode==='settings')closeSettings();else home()}
  if((e.code==='Space'||e.code==='Enter')&&['menu','over','play','pause','replay'].includes(mode)){
   e.preventDefault();unlock()
   if(mode==='play')slam()

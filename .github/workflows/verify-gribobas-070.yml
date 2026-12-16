@@ -29,6 +29,7 @@ jobs:
           unzip -q dist/GRIBOBAS-0.7.0-Local-Vibe.zip -d dist/unpacked
           node Tests/local-vibe-05.cjs dist/unpacked/index.html dist/screenshots
           node Tests/local-vibe-browser.cjs dist/unpacked/index.html
+          node Tests/settings-browser.cjs dist/unpacked/index.html
           node Tests/visibility-browser.cjs dist/unpacked/index.html 0.7.0
           node Tests/soak-browser.cjs dist/unpacked/index.html 0.7.0
           node Tests/shop-tools-browser.cjs dist/unpacked/index.html dist/screenshots
