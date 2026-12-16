@@ -62,3 +62,20 @@ assert.equal(gainXP(1),false)
 assert.equal(state.xp,560)
 console.log('OK: tutorial, hits, boss, combo, XP levels, miss, game over, restart, pause and best score')
 `, context)
+
+const gameRoot = __dirname + '/../Game/'
+const index = fs.readFileSync(gameRoot + 'index.html', 'utf8')
+const manifest = JSON.parse(fs.readFileSync(gameRoot + 'manifest.webmanifest', 'utf8'))
+const serviceWorker = fs.readFileSync(gameRoot + 'service-worker.js', 'utf8')
+assert.equal(manifest.display, 'standalone')
+assert.equal(manifest.scope, './')
+assert.ok(manifest.icons.some(icon => icon.src === './icon.png'))
+assert.match(index, /rel="manifest" href="\.\/manifest\.webmanifest"/)
+assert.match(index, /serviceWorker\.register\("\.\/service-worker\.js"\)/)
+const precache = serviceWorker.match(/const CORE_ASSETS = (\[[\s\S]*?\]);/)
+assert.ok(precache, 'service worker must declare its offline precache')
+for (const asset of JSON.parse(precache[1])) {
+  const file = asset === './' ? 'index.html' : asset.slice(2)
+  assert.ok(fs.existsSync(gameRoot + file), `offline asset missing: ${asset}`)
+}
+console.log('OK: installable web app metadata and offline assets')
