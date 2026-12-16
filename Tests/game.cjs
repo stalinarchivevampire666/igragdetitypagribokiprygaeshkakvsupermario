@@ -301,6 +301,10 @@ vm.runInNewContext(runnableScript+`
 start();assert.equal(state.tutorialDone,false)
 const a=game.dist;advance(.1);assert.ok(game.dist<a)
 game.dist=game.velocity*.115;slam();const d=game.dist;advance(.05);assert.ok(game.dist<d);advance(.065001)
+const hitPosition=game.dist;advance(.06);assert.ok(game.dist<hitPosition);assert.equal(game.phase,'hit')
+for(const k of [0,10,100]){const ms=2100/enemyVelocity(k,180);assert.ok(ms>=100&&ms<=150)}
+const initialRate=(enemyVelocity(.0001,0)-enemyVelocity(0,0))/.0001
+assert.ok(initialRate>1.41&&initialRate<1.43)
 assert.equal(game.score,25);assert.equal(state.best,25);assert.equal(state.tutorialDone,true)
 assert.ok(enemyVelocity(1,0)>enemyVelocity(0,0));assert.ok(enemyVelocity(0,180)>enemyVelocity(0,60))
 state.bosses=1;state.skill='collector';start();for(let i=0;i<3;i++){game.dist=0;impact()}assert.equal(game.coins,4)

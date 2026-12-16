@@ -1,0 +1,37 @@
+"""Build a standalone ZIP; no competing entry points or service worker."""
+import base64
+import re
+import zipfile
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+game = root / 'Game'
+version = '0.4.2'
+out = root / 'dist' / f'GRIBOBAS-{version}-Local-Vibe.zip'
+out.parent.mkdir(exist_ok=True)
+html = (game / 'index.html').read_text(encoding='utf-8')
+html = re.sub(r'<link rel="(?:manifest|apple-touch-icon|icon)"[^>]*>', '', html)
+html = re.sub(r'<title>[^<]+</title>', f'<title>ГРИБОБАС {version}</title>', html)
+font = base64.b64encode((game / 'bold.ttf').read_bytes()).decode('ascii')
+html = html.replace('url(bold.ttf)', 'url(data:font/ttf;base64,' + font + ')')
+for name in ('art.js', 'forest.js', 'game.js'):
+    needle = f'<script src="{name}"></script>'
+    assert html.count(needle) == 1, name
+    source = (game / name).read_text(encoding='utf-8')
+    assert '</script' not in source.lower(), name
+    html = html.replace(needle, f'<script>\n{source}\n</script>')
+html, count = re.subn(r'<script>\s*if \("serviceWorker" in navigator[\s\S]*?</script>', '', html)
+assert count == 1
+badge = f'''<span id="build-version" style="position:fixed;z-index:20;right:12px;bottom:max(8px,env(safe-area-inset-bottom));padding:2px 6px;border-radius:6px;background:#102137;color:#fff;font:12px system-ui;pointer-events:none">v{version}</span>
+<script>(()=>{{const badge=document.getElementById('build-version');function showVersion(){{badge.hidden=mode!=='menu';requestAnimationFrame(showVersion)}}showVersion()}})()</script>'''
+html = html.replace('</body>', badge + '</body>')
+assert 'serviceWorker' not in html and 'id="build-version"' in html
+readme = f'ГРИБОБАС {version}\nРаспакуйте ZIP и импортируйте index.html в существующий проект Local Vibe, если он позволяет заменить файл. Не удаляйте прежний проект с сохранениями; если приложение создало новый проект с отдельным хранилищем, перенос прогресса надо проверять отдельно. В главном меню должна быть метка v{version}.\n'
+with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+    for name, contents in (('index.html', html), ('README.txt', readme), ('OFL.txt', (game / 'OFL.txt').read_text(encoding='utf-8'))):
+        info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+        z.writestr(info, contents.encode('utf-8'), compress_type=zipfile.ZIP_DEFLATED)
+with zipfile.ZipFile(out) as z:
+    assert z.testzip() is None
+    assert [x for x in z.namelist() if x.endswith('.html')] == ['index.html']
+print(out)

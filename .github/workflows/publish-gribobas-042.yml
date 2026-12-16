@@ -1,0 +1,49 @@
+name: Publish GRIBOBAS 0.4.2
+on:
+  push:
+    branches: [beta]
+    paths:
+      - '.github/workflows/publish-gribobas-042.yml'
+permissions:
+  contents: read
+concurrency:
+  group: gribobas-release-042
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test gameplay and build one-entry archive
+        run: |
+          node Tests/game.cjs
+          python3 Tests/package-local-vibe.py
+          unzip -q dist/GRIBOBAS-0.4.2-Local-Vibe.zip -d dist/unpacked
+      - name: Play the extracted archive offline
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+          node Tests/local-vibe-browser.cjs dist/unpacked/index.html
+      - name: Publish the verified beta ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v0.4.2-beta
+          zip=dist/GRIBOBAS-0.4.2-Local-Vibe.zip
+          sha256sum "$zip" | sed 's#  dist/#  #' > dist/SHA256SUMS.txt
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite.'
+            exit 1
+          fi
+          gh release create "$tag" "$zip" dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title 'ГРИБОБАС 0.4' --prerelease --notes 'Сборка v0.4.2: распакуйте ZIP и импортируйте единственный index.html. Проверьте метку v0.4.2 в меню. Скачиваемый архив протестирован в Chromium офлайн; физический iPhone/Local Vibe не проверялся. Не удаляйте старый проект с сохранениями.'
+          mkdir -p dist/redownload
+          gh release download "$tag" --pattern 'GRIBOBAS-0.4.2-Local-Vibe.zip' --dir dist/redownload
+          cmp "$zip" dist/redownload/GRIBOBAS-0.4.2-Local-Vibe.zip
+          unzip -q dist/redownload/GRIBOBAS-0.4.2-Local-Vibe.zip -d dist/redownload/unpacked
+          node Tests/local-vibe-browser.cjs dist/redownload/unpacked/index.html

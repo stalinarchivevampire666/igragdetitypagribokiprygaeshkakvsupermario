@@ -244,7 +244,7 @@ function start(){
  if(shield||magnet||focus)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
-function enemyVelocity(kills,seconds){return 2.625+14*Math.pow(Math.min(seconds,180)/180,1.75)+.9*(1-Math.exp(-kills*.04))+2*(1-Math.exp(-Math.max(0,seconds-180)/60))}
+function enemyVelocity(kills,seconds){return 2.625+14*Math.pow(Math.min(seconds,180)/180,1.75)+2.1*(1-Math.exp(-kills*1.42/2.1))+2*(1-Math.exp(-Math.max(0,seconds-180)/60))}
 function wave(){
  let g=game
  if(g.hits%12===9&&!g.boss)g.boss=3
@@ -304,6 +304,7 @@ function impact(){
 function advance(dt){
  let g=game;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt)
  g.sparks=g.sparks.filter(p=>{p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=615*dt;p.age+=dt;return p.age<.57})
+ if(g.phase==='hit')g.dist-=g.velocity*dt
  if(g.phase==='fly'){
     g.dist-=g.velocity*dt
     if(g.dist< -1.32){g.from=flight(g);g.t=0;g.phase='drop'}
