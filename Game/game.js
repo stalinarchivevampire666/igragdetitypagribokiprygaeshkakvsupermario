@@ -1,8 +1,18 @@
 'use strict'
 const canvas=document.querySelector('#game'), sky=document.createElement('canvas'), screenCtx=canvas.getContext('2d',{alpha:false})
-const saveKey='tipa-gribok-1', state={best:0,coins:0,skin:0,owned:[0],sound:true,hits:0,bosses:0,chain:0,claimed:[]}
+const saveKey='tipa-gribok-1', xpForLevel=[0,80,200,360,560], state={best:0,coins:0,skin:0,owned:[0],sound:true,hits:0,bosses:0,chain:0,claimed:[],xp:0,level:1}
 try{Object.assign(state,JSON.parse(localStorage.getItem(saveKey)))}catch{}
+state.xp=Number.isSafeInteger(state.xp)?Math.max(0,Math.min(state.xp,xpForLevel[4])):0
+function levelForXP(xp){let level=1;while(level<xpForLevel.length&&xp>=xpForLevel[level])level++;return level}
+state.level=levelForXP(state.xp)
 const save=()=>{try{localStorage.setItem(saveKey,JSON.stringify(state))}catch{}}
+function gainXP(amount){
+ let previous=state.level,gained=Math.min(amount,xpForLevel[4]-state.xp)
+ state.xp+=gained
+ state.level=levelForXP(state.xp)
+ if(game)game.xp+=gained
+ return state.level>previous
+}
 const native=(cmd,data='')=>window.webkit?.messageHandlers?.game?.postMessage({cmd,data})
 let W,H,U,T,B,L,R,D,land,now=0,last=0,mode='menu',zones=[],viewSkin=state.skin,game=null,audio,beat=0,nextBeat=0
 function resize(){
@@ -91,7 +101,7 @@ function motes(){
   place(x,y);fade(.57+.36*sin(i+now*2));oval(0,0,r,r,'#fff78b');back()
  }
 }
-const tasks=[['hits',15,'Попади по 15 шляпам',12],['chain',8,'Собери комбо ×8',20],['bosses',3,'Одолей 3 боссов',35]]
+const tasks=[['hits',15,'Попади по 15 шляпам',12,20],['chain',8,'Собери комбо ×8',20,30],['bosses',3,'Одолей 3 боссов',35,40]]
 function menu(){
  const h=B-T,w=R-L,x=L+w*(land?.281:.5),f=land?1.10:.83
  const ax=L+w*(land?.737:.5),ay=T+h*(land?.50:.506)
@@ -117,6 +127,13 @@ function menu(){
    label('Рекорд  '+state.best,13,2,18);back()
  }
  button(x,y,244,'ИГРАТЬ',start,true,U*(1+.012*sin(4*now)),true)
+ const floor=xpForLevel[state.level-1],ceiling=xpForLevel[state.level]||xpForLevel[4],
+       progress=state.level===5?1:(state.xp-floor)/(ceiling-floor),py=T+h*(land?.735:.838)
+ place(x,py,U)
+ label(state.level===5?'МАКСИМАЛЬНЫЙ УРОВЕНЬ':'УРОВЕНЬ '+state.level+' · '+(state.xp-floor)+' / '+(ceiling-floor)+' XP',0,-8,14,white,3)
+ box(-75,4,150,8,4,'#102137dc',1.5,ink)
+ box(-73,4,146*progress,5,2,'#83ef83')
+ back()
  let n=T+h*(land?.831:.9)
  roundBtn(x-105*U,n,'skin',()=>{mode='shop';viewSkin=state.skin},U,'Шляпки')
  roundBtn(x,n,'tasks',()=>mode='tasks',U,'Задания')
@@ -128,7 +145,7 @@ function menu(){
 // Each approach is measured in hat radii, independent of screen size.
 function start(){
  mode='play';beat=0;nextBeat=0
- game={score:0,coins:0,hp:3,chain:0,record:state.best,best:0,hits:0,boss:0,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,train:state.hits===0}
+ game={score:0,coins:0,hp:3,chain:0,record:state.best,best:0,hits:0,boss:0,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,train:state.hits===0,xp:0}
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
 function wave(){
@@ -158,8 +175,9 @@ function impact(){
   let king=g.boss===1
   if(g.boss){g.boss--;if(king)state.bosses++}
   let pts=(king?100:perf?25:10)*Math.min(10,g.chain),cash=king?8:perf?2:1
+  let leveled=gainXP((perf?5:1)+(king?40:0))
   g.score+=pts;g.coins+=cash;state.coins+=cash;state.best=Math.max(state.best,g.score)
-  g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts
+  g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts+(leveled?'  Уровень '+state.level+'!':'')
   note(130,.18,'sine',.25,0,42);let key=440*2**(Math.min(12,g.chain)/12)
   note(key,.16,'triangle',.18,.03);if(perf||king)note(key*1.5,.25,'sine',.09,.12)
   if(king){note(1046,.25,'triangle',.18,.25);g.hp=Math.min(3,g.hp+1)}
@@ -265,8 +283,9 @@ function panel(){
   tag(game.score,-101,57)
   tag('Рекорд  '+state.best,-47,21,gold)
   tag('Комбо ×'+game.best+'     Монеты +'+game.coins,-10,19)
-  btn(53,'ЕЩЁ РАЗ',start,true);btn(128,copied||'Поделиться',share,false,214)
-  tag('В меню',191,19);area(x,y+s*191,166*s,44*s,home)
+  tag('Опыт +'+game.xp+' XP',22,19,gold)
+  btn(69,'ЕЩЁ РАЗ',start,true);btn(143,copied||'Поделиться',share,false,214)
+  tag('В меню',200,19);area(x,y+s*200,166*s,44*s,home)
  }else if(mode==='pause'){
   tag('Счёт  '+game.score,-101,27)
   btn(-25,'ДАЛЬШЕ',()=>mode='play',true)
@@ -291,11 +310,11 @@ function panel(){
     state.skin=viewSkin;save();home()
   },owned||state.coins>=price,279)
  }else if(mode==='tasks'){
-  tasks.forEach(([key,goal,txt,prize],i)=>{
+  tasks.forEach(([key,goal,txt,prize,xp],i)=>{
     let yy=-119+i*98,earned=state.claimed.includes(i),ready=state[key]>=goal
     tag(txt,yy,19)
-    if(ready&&!earned)btn(yy+39,'Забрать  +'+prize,()=>{state.claimed.push(i);state.coins+=prize;save();note(1046)},false,190)
-    else tag(earned?'Получено  +'+prize:state[key]+' / '+goal+'     Награда  +'+prize,yy+34,17,gold)
+    if(ready&&!earned)btn(yy+39,'Забрать  +'+prize+' монет, '+xp+' XP',()=>{state.claimed.push(i);state.coins+=prize;gainXP(xp);save();note(1046)},false,270)
+    else tag(earned?'Получено  +'+prize+' монет · +'+xp+' XP':state[key]+' / '+goal+' · +'+prize+' монет · +'+xp+' XP',yy+34,16,gold)
   })
   tag('Монеты  '+state.coins,177,20)
  }
