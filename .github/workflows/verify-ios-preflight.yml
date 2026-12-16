@@ -1,0 +1,20 @@
+name: Native iOS simulator preflight
+on:
+  pull_request:
+    branches: [beta, 'feature/0.7-audio-visibility']
+    paths:
+      - Tests/ios-preflight.sh
+      - .github/workflows/verify-ios-preflight.yml
+permissions:
+  contents: read
+jobs:
+  unsigned-simulator:
+    if: startsWith(github.head_ref, 'feature/0.8-')
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build unsigned and compare bundled game files
+        run: bash Tests/ios-preflight.sh
