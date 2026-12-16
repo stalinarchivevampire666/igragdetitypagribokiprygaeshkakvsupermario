@@ -52,7 +52,8 @@ function label(txt,x,y,size,c=white,edge=0,b=ink,max=5000){
  ctx.fillText(String(txt),x,y,max)
  ctx.lineWidth=size*.031;ctx.strokeStyle=c;ctx.strokeText(String(txt),x,y,max)
 }
-function area(x,y,w,h,act){zones.push({x,y,w:Math.max(w,44),h:Math.max(h,44),act})}
+function area(x,y,w,h,act){zones.push({x,y,w:Math.max(w,48),h:Math.max(h,48),act})}
+function uiScale(){return Math.max(.95,U)}
 function button(x,y,w,text,act,prime=true,s=U,play=false){
  place(x,y,s);let h=prime?64:50
  box(-w/2,-h/2+7,w,h,h*.42,prime?'#c5571c':'#06424e',5)
@@ -86,13 +87,28 @@ function roundBtn(x,y,id,act,s=U,caption=''){
  place(x,y,s)
  oval(0,4,24,24,ink,3);oval(0,0,24,24,grad(-24,22,'#1c9a9c','#11405a'),3.5)
  oval(0,0,20.5,20.5,null,1.6,'#8fe6d3aa');icon(id)
- if(caption)label(caption,0,43,16,white,4)
+ if(caption)label(caption,0,43,17,white,4)
  back();area(x,y+(caption?8:0)*s,58*s,(caption?80:54)*s,act)
 }
 function balance(){
- let s=Math.max(.82,U),x=L+24*s,y=T+32*s
+ let s=uiScale(),x=L+24*s,y=T+32*s
  place(x,y,s);box(-9,-16,88,32,14,'#102737ca',2.5,ink);coin(4,0,19,-.12)
  label(state.coins,50,1,20,white,0,ink,48);back()
+}
+function levelProgress(){
+ const floor=xpForLevel[state.level-1],ceiling=xpForLevel[state.level]||xpForLevel[4]
+ return {floor,ceiling,progress:state.level===5?1:(state.xp-floor)/(ceiling-floor)}
+}
+function levelMeter(q,celebrating=false,showLevel=false){
+ const {floor,ceiling,progress}=levelProgress(),x=R-42*q,top=T+72*q
+ place(x,top+86*q,q)
+ box(-38,-86,76,172,18,'#102137ed',2.5,celebrating?gold:'#8fe6d3')
+ label(showLevel?'УРОВЕНЬ':'ОПЫТ',0,-66,14,white,2,ink,68)
+ label(showLevel?state.level:state.xp+' XP',0,-46,showLevel?24:16,gold,2,ink,68)
+ box(-11,-32,22,72,11,'#071322',1.5,white)
+ if(progress>0)box(-7,39-68*progress,14,68*progress,7,'#83ef83')
+ label(state.level===5?'MAX':(state.xp-floor)+'/'+(ceiling-floor)+' XP',0,59,13,white,1,ink,70)
+ back()
 }
 function sound(){state.sound=!state.sound;save();note(740)}
 function motes(){
@@ -103,7 +119,8 @@ function motes(){
 }
 const tasks=[['hits',15,'Попади по 15 шляпам',12,20],['chain',8,'Собери комбо ×8',20,30],['bosses',3,'Одолей 3 боссов',35,40]]
 function menu(){
- const h=B-T,w=R-L,x=L+w*(land?.281:.5),f=land?1.10:.83
+ const h=B-T,w=R-L,x=L+w*(land?.281:.5),f=land?1.10:.83,q=uiScale(),compact=land&&U<.7,
+       menuScale=compact?q:U
  const ax=L+w*(land?.737:.5),ay=T+h*(land?.50:.506)
  place(ax,ay,U*f)
  for(let i=0;i<10;i++){
@@ -120,32 +137,25 @@ function menu(){
  star(-65,98,10,white);star(-94,80,5,gold)
  leaf(113,81,.55,1.3+sin(now)*.2);leaf(-142,90,.52,-.72+sin(now)*.24)
  back()
- logo(x,T+h*(land?.309:.185),U*(land?.92:.855))
- const y=T+h*(land?.63:.772)
+ logo(land?x:L+w*.41,T+h*(compact ? .26 : land ? .309 : .185),U*(compact ? .85 : land ? .92 : .68))
+ const y=T+h*(compact ? .565 : land ? .63 : .772)
  if(state.best>0){
-   place(x,y-61*U,U);box(-91,-15,182,32,16,'#102137dc');place(-67,1,.71);icon('cup');back()
+   place(x,compact?y+54*q:y-61*U,compact?q*.72:U);box(-91,-15,182,32,16,'#102137dc');place(-67,1,.71);icon('cup');back()
    label('Рекорд  '+state.best,13,2,18);back()
  }
- button(x,y,244,'ИГРАТЬ',start,true,U*(1+.012*sin(4*now)),true)
- const floor=xpForLevel[state.level-1],ceiling=xpForLevel[state.level]||xpForLevel[4],
-       progress=state.level===5?1:(state.xp-floor)/(ceiling-floor),py=T+h*(land?.735:.838)
- place(x,py,U)
- label(state.level===5?'МАКСИМАЛЬНЫЙ УРОВЕНЬ':'УРОВЕНЬ '+state.level+' · '+(state.xp-floor)+' / '+(ceiling-floor)+' XP',0,-8,14,white,3)
- box(-75,4,150,8,4,'#102137dc',1.5,ink)
- box(-73,4,146*progress,5,2,'#83ef83')
- back()
- let n=T+h*(land?.831:.9)
- roundBtn(x-105*U,n,'skin',()=>{mode='shop';viewSkin=state.skin},U,'Шляпки')
- roundBtn(x,n,'tasks',()=>mode='tasks',U,'Задания')
- roundBtn(x+105*U,n,'?',()=>mode='help',U,'Правила')
- if(tasks.some(([k,v],i)=>state[k]>=v&&!state.claimed.includes(i)))oval(x+19*U,n-18*U,7*U,7*U,'#ff453a',2,white)
- balance();roundBtn(R-34*Math.max(.86,U),T+34*Math.max(.86,U),'sound',sound,Math.max(.86,U))
+ button(x,y,244,'ИГРАТЬ',start,true,menuScale*(1+.012*sin(4*now)),true)
+ let n=T+h*(compact ? .85 : land ? .831 : .9)
+ roundBtn(x-105*menuScale,n,'skin',()=>{mode='shop';viewSkin=state.skin},q,'Шляпки')
+ roundBtn(x,n,'tasks',()=>mode='tasks',q,'Задания')
+ roundBtn(x+105*menuScale,n,'?',()=>mode='help',q,'Правила')
+ if(tasks.some(([k,v],i)=>state[k]>=v&&!state.claimed.includes(i)))oval(x+19*menuScale,n-18*menuScale,7*menuScale,7*menuScale,'#ff453a',2,white)
+ balance();roundBtn(R-34*q,T+34*q,'sound',sound,q);levelMeter(q,false,true)
 }
 
 // Each approach is measured in hat radii, independent of screen size.
 function start(){
  mode='play';beat=0;nextBeat=0
- game={score:0,coins:0,hp:3,chain:0,record:state.best,best:0,hits:0,boss:0,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,train:state.hits===0,xp:0}
+ game={score:0,coins:0,hp:3,chain:0,record:state.best,best:0,hits:0,boss:0,phase:'fly',sparks:[],fireworks:[],flash:0,bossBanner:0,bossAward:0,text:'',pop:0,shake:0,run:0,train:state.hits===0,xp:0}
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
 function wave(){
@@ -164,6 +174,17 @@ function slam(){
  note(620,.105,'triangle',.128,0,105)
 }
 function flight(g){return 1-(1-Math.min(1,g.t/(g.sec*.77)))**2+.039*sin(g.t*7)}
+function launchFireworks(g){
+ const colors=[gold,white,'#ff577d','#8cff6a','#55dcff']
+ g.fireworks=[]
+ for(let burst=0;burst<8;burst++){
+  let x=L+(R-L)*(.08+burst*.12),y=T+(B-T)*(.12+Math.random()*.28)
+  for(let i=0;i<36;i++){
+   let angle=Math.random()*PI*2,speed=70+Math.random()*150
+   g.fireworks.push({x,y,dx:speed*cos(angle),dy:speed*sin(angle)-22,age:0,life:1+Math.random()*.45,size:2+Math.random()*3,spin:(Math.random()-.5)*8,confetti:Math.random()<.72,c:colors[(i+burst)%colors.length]})
+  }
+ }
+}
 function impact(){
  let g=game
  g.phase='hit';g.t=0;g.pop=.63
@@ -175,9 +196,11 @@ function impact(){
   let king=g.boss===1
   if(g.boss){g.boss--;if(king)state.bosses++}
   let pts=(king?100:perf?25:10)*Math.min(10,g.chain),cash=king?8:perf?2:1
-  let leveled=gainXP((perf?5:1)+(king?40:0))
+  let xpBefore=state.xp
+  gainXP((perf?5:1)+(king?120:0))
+  if(king){g.bossAward=state.xp-xpBefore;g.bossBanner=3;g.flash=.3;launchFireworks(g)}
   g.score+=pts;g.coins+=cash;state.coins+=cash;state.best=Math.max(state.best,g.score)
-  g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts+(leveled?'  Уровень '+state.level+'!':'')
+  g.text=(king?'Босс пройден!':perf?'В яблочко!':'Бум!')+'  +'+pts
   note(130,.18,'sine',.25,0,42);let key=440*2**(Math.min(12,g.chain)/12)
   note(key,.16,'triangle',.18,.03);if(perf||king)note(key*1.5,.25,'sine',.09,.12)
   if(king){note(1046,.25,'triangle',.18,.25);g.hp=Math.min(3,g.hp+1)}
@@ -195,6 +218,8 @@ function impact(){
 function advance(dt){
  let g=game;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt)
  g.sparks=g.sparks.filter(p=>{p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=615*dt;p.age+=dt;return p.age<.57})
+ g.flash=Math.max(0,g.flash-dt);g.bossBanner=Math.max(0,g.bossBanner-dt)
+ g.fireworks=g.fireworks.filter(p=>{p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=220*dt;p.age+=dt;return p.age<p.life})
  if(g.phase==='fly'){
     g.dist=g.speed*(1-g.t/g.sec)
     if(g.train&&g.dist<=0){g.t=g.sec;g.dist=0}
@@ -211,12 +236,22 @@ function heart(x,y,s,on){
  paint('M0 13C-42 -12 -8 -22 0 -9C9 -22 41 -12 0 13',on?'#ff3e50':'#30384e',3)
  if(on)oval(-7,-8,4,2,'#ffa5a1',0,ink,-.5);back()
 }
+function bossToast(g,q,bot){
+ let w=Math.min(320*q,R-L-24*q),h=72*q,y=Math.min(bot,B-38*q)
+ place(W/2,y,q)
+ box(-w/(2*q),-h/(2*q),w/q,h/q,h/(3*q),'#102137f2',2.5,'#ffdf55')
+ label('БОСС ПРОЙДЕН!',0,-13,19,gold,2,ink,w/q-20)
+ label('+'+g.bossAward+' XP',0,13,16,white,1.5,ink,w/q-20)
+ back()
+}
 function gameFrame(){
- let g=game,x=W/2,u=Math.min(W/386,(B-T)/625),y=H*.78-15*u,
+ let g=game,x=W/2,u=Math.min(W/386,(B-T)/625),q=Math.max(.95,U),
+     y=H*.78+(u<.7?20*q:0)-15*u,
      scale=(g.boss? .79:.58)*u,r=scale*71,hat=y-193*scale,
      ready=abs(g.dist)<=1.05,perfect=abs(g.dist)<.36,mark=ready?'#abff37':white,
      h=g.phase==='fly'?flight(g):g.phase==='drop'?g.from*(1-Math.min(1,g.t/.115)**2):0
- let fy=hat-(g.boss?35:0)*scale,hy=fy-(fy-(T+(B-T)*.34))*h,
+ let ceiling=T+(B-T)*(u<.7 ? .47 : u<.95 ? .4 : .43),
+     fy=hat-(g.boss?35:0)*scale,hy=fy-(fy-ceiling)*h,
     hx=x+r*g.dir*g.dist,hit=g.phase==='hit'
  if(hit&&!g.ok)hy=y
  if(hit&&g.ok)hy+=scale*85*sin(Math.min(1,g.t/.185)*PI)
@@ -239,22 +274,36 @@ function gameFrame(){
   place(x,hy,u);paint('M-38 -52L-20 -165L-12 -118L3 -198L23 -107L39 -156L36 -32', '#ffff95cb');back()
  }
  if(ready&&!hit)glow(x,hy-45*u,96*u,'#fbff72cf')
- hero(x,hy-46*u,.5*u,hit?.07:sin(g.run*5)*.11,g.run,state.skin,1-squish*.16,hit&&!g.ok?1:0)
- if(g.pop>0)label(g.text,x,T+(B-T)*.21-(.63-g.pop)*40*u,25*u,g.ok?gold:'#ff9d87',6*u,ink,W*.87)
+ const heroY=hy-46*u
+ const hudQ=u<.7 ? .68 : q,levelY=Math.max(T+82*hudQ+21*q,heroY-64*u-22*q)
  for(let p of g.sparks){place(x+p.x*u,fy+p.y*u,u);fade(1-p.age/.57);star(0,0,p.size,p.c,p.age*8,1,ink,5,.55);back()}
+ hero(x,heroY,.5*u,hit?.07:sin(g.run*5)*.11,g.run,state.skin,1-squish*.16,hit&&!g.ok?1:0)
  back()
- let q=Math.max(.82,U)
- for(let i=0;i<3;i++)heart(L+(27+i*34)*q,T+32*q,.79*q,g.hp>i)
- label(g.score,x,T+37*q,42*q,white,8*q)
- if(g.chain>1)label('КОМБО ×'+g.chain,x,T+80*q,20*q,gold,5*q)
+ if(g.flash>0){ctx.fillStyle='rgba(255,255,255,'+(.58*g.flash/.3)+')';ctx.fillRect(0,0,W,H)}
+ for(let p of g.fireworks){
+  place(p.x,p.y,1,p.age*p.spin);fade(1-p.age/p.life)
+  if(p.confetti)box(-p.size*q/2,-p.size*q,p.size*q,p.size*q*2,1,p.c)
+  else star(0,0,p.size*q,p.c,p.age*8,1,ink,5,.5)
+  back()
+ }
+ place(x,levelY,q);box(-76,-19,152,38,19,'#102137ee',2,'#f4d94d')
+ label('УРОВЕНЬ '+state.level,0,1,18,white,2,ink,132);back()
+ if(g.pop>0&&!g.bossBanner)label(g.text,x,T+(B-T)*.21-(.63-g.pop)*40*q,25*q,g.ok?gold:'#ff9d87',6*q,ink,W*.87)
+ for(let i=0;i<3;i++)heart(L+(27+i*34)*hudQ,T+32*hudQ,.79*hudQ,g.hp>i)
+ label(g.score,x,T+37*hudQ,42*hudQ,white,8*hudQ)
+ if(g.chain>1)label('КОМБО ×'+g.chain,x,T+80*hudQ,20*hudQ,gold,5*hudQ)
  roundBtn(R-35*q,T+35*q,'pause',pause,q)
  let bot=H*.78+(B-H*.78)*.51
- if(g.boss){label('БОСС   '+g.boss+' / 3',x,bot-27*U,20*U,'#ffb6cf',4*U)}
+ if(g.boss){label('БОСС   '+g.boss+' / 3',x,bot-31*q,20*q,'#ffb6cf',4*q)}
  let txt=hit?(g.ok?'Ещё!':'Попробуй снова'):ready?(perfect?'БЕЙ!':'ЖМИ!'):g.hits<3?'Жми, когда шляпа под тобой':'Поймай момент'
- let w=(ready&&!hit?171:333)*U
- box(x-w/2,bot-21*U,w,44*U,21*U,ready&&!hit?'#ccfc4f':'#101b36dc',3*U,ink)
- label(txt,x,bot+2*U,(ready&&!hit?27:18)*U,ready&&!hit?ink:white,0,ink,w-16*U)
- if(g.hits>=3&&!g.boss)label('До босса  '+(9-g.hits%12),x,bot+44*U,16*U,white,4*U)
+ if(g.bossBanner>0)bossToast(g,q,bot)
+ else{
+  let w=Math.min((ready&&!hit?171:333)*q,R-L-32*q)
+  box(x-w/2,bot-22*q,w,44*q,21*q,ready&&!hit?'#ccfc4f':'#101b36dc',3*q,ink)
+  label(txt,x,bot+2*q,(ready&&!hit?27:18)*q,ready&&!hit?ink:white,0,ink,w-16*q)
+  if(g.hits>=3&&!g.boss)label('До босса  '+(9-g.hits%12),x,bot-49*q,16*q,white,4*q)
+ }
+ levelMeter(q,g.bossBanner>0)
 }
 function pause(){if(mode==='play')mode='pause'}
 function home(){mode='menu';game=null}
