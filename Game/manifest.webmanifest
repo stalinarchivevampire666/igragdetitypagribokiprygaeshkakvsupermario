@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "ГРИБОБАС 0.4",
+  "short_name": "ГРИБОБАС",
+  "description": "ГРИБОБАС 0.4 — навыки, рекорды и ускоряющиеся гномы",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#064a52",
+  "theme_color": "#064a52",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

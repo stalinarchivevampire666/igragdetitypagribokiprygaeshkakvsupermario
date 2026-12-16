@@ -1,11 +1,126 @@
 'use strict'
 const canvas=document.querySelector('#game'), sky=document.createElement('canvas'), screenCtx=canvas.getContext('2d',{alpha:false})
-const saveKey='tipa-gribok-1', xpForLevel=[0,80,200,360,560], state={best:0,coins:0,skin:0,owned:[0],sound:true,hits:0,bosses:0,chain:0,claimed:[],xp:0,level:1}
-try{Object.assign(state,JSON.parse(localStorage.getItem(saveKey)))}catch{}
+const tasks=[
+ {id:'hits',stat:'hits',goal:15,text:'Попади по 15 шляпам',coins:6,xp:10},
+ {id:'chain',stat:'chain',goal:8,text:'Собери комбо ×8',coins:10,xp:15},
+ {id:'bosses',stat:'bosses',goal:3,text:'Одолей 3 боссов',coins:18,xp:20}
+]
+const skills=[['none','Без навыка','Обычная игра'],['mycelium','Мицелий','Один промах не прерывает комбо'],['collector','Сборщик','Монета за три точных удара подряд'],['trail','Споровый след','Подсказка центра шляпы']]
+const questStages=['locked','antenna','boss','repair','done']
+const collectionEntries=[
+ {id:'quiet-yard',name:'Тихий двор',hint:'Первый ремонт телевизора',description:'Сонная черепаха в огромных наушниках делает стойку на одной лапе и прячется в панцирь при звуке будильника.'},
+ {id:'pager-x10',name:'Пейджер',hint:'Первое комбо ×10',description:'Сигнал пойман. Черепаха уже спит.'},
+ {id:'summer-2006',name:'Лето 2006',hint:'Третья победа над боссом',description:'Переливающаяся шляпка с оригинальной графикой компакт-диска.'},
+ {id:'caught-wave',name:'Пойманная волна',hint:'Починить телевизор',description:'Шляпка за завершение квеста «Пропавший сигнал».'}
+]
+const upgradeCatalog=[
+ {id:'precision',name:'Точная лапа',description:'Чуть шире окно идеального удара',max:3,prices:[90,180,360]},
+ {id:'purse',name:'Кошель грибника',description:'+1 монета за каждые 5 врагов за уровень',max:3,prices:[120,240,480]}
+]
+const boosterCatalog=[
+ {id:'shield',name:'Споровый щит',description:'Один промах без потери сердца',price:75},
+ {id:'magnet',name:'Монетный магнит',description:'Удваивает монеты за 10 поверженных врагов',price:100},
+ {id:'focus',name:'Споровый фокус',description:'Шире окно точного удара на один забег',price:90}
+]
+// Keep this 0.2 task order to migrate previously saved numeric claim indexes.
+const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
+const saveKey='tipa-gribok-1', legacyXPForLevel=[0,80,200,360,560], xpForLevel=[0,150,400,850,1500],
+ state={best:0,classicBest:0,runMode:'normal',skill:'none',coins:0,skin:0,owned:[0],sound:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,tutorialDone:false,questStage:'locked',finds:[],upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
+try{
+ const saved=JSON.parse(localStorage.getItem(saveKey))
+ if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
+  const hasKillCount=Object.prototype.hasOwnProperty.call(saved,'kills')
+  for(const key of Object.keys(state)){
+   if(Object.prototype.hasOwnProperty.call(saved,key))state[key]=saved[key]
+  }
+  if(!hasKillCount)state.kills=state.hits
+ }
+}catch{}
+for(const key of ['best','classicBest','coins','hits','kills','bosses','chain']){
+ if(!Number.isSafeInteger(state[key])||state[key]<0)state[key]=0
+}
+state.skin=Number.isSafeInteger(state.skin)&&state.skin>=0&&state.skin<caps.length?state.skin:0
+state.owned=Array.isArray(state.owned)
+ ?[...new Set(state.owned.filter(skin=>Number.isSafeInteger(skin)&&skin>=0&&skin<summerHatSkin))]
+ :[]
+if(!state.owned.includes(0))state.owned.unshift(0)
+state.questStage=questStages.includes(state.questStage)?state.questStage:'locked'
+state.finds=Array.isArray(state.finds)
+ ?[...new Set(state.finds.filter(id=>collectionEntries.some(entry=>entry.id===id)))]
+ :[]
+if(state.questStage==='locked'&&state.bosses>0)state.questStage='antenna'
+if(state.bosses>=3){
+ if(!state.owned.includes(summerHatSkin))state.owned.push(summerHatSkin)
+ if(!state.finds.includes('summer-2006'))state.finds.push('summer-2006')
+}
+if(state.questStage==='done'){
+ if(!state.owned.includes(waveHatSkin))state.owned.push(waveHatSkin)
+ if(!state.finds.includes('quiet-yard'))state.finds.push('quiet-yard')
+ if(!state.finds.includes('caught-wave'))state.finds.push('caught-wave')
+}
+if(!state.owned.includes(state.skin))state.skin=0
+state.sound=typeof state.sound==='boolean'?state.sound:true
+state.claimed=Array.isArray(state.claimed)
+ ?[...new Set(state.claimed.map(id=>Number.isSafeInteger(id)?legacyTaskIds[id]:id).filter(id=>taskIds.has(id)))]
+ :[]
 state.xp=Number.isSafeInteger(state.xp)?Math.max(0,Math.min(state.xp,xpForLevel[4])):0
-function levelForXP(xp){let level=1;while(level<xpForLevel.length&&xp>=xpForLevel[level])level++;return level}
+const storedUpgrades=state.upgrades&&typeof state.upgrades==='object'&&!Array.isArray(state.upgrades)?state.upgrades:{}
+state.upgrades={}
+for(const item of upgradeCatalog){
+ const level=storedUpgrades[item.id]
+ state.upgrades[item.id]=Number.isSafeInteger(level)?Math.max(0,Math.min(item.max,level)):0
+}
+const storedBoosters=state.boosters&&typeof state.boosters==='object'&&!Array.isArray(state.boosters)?state.boosters:{}
+state.boosters={}
+for(const item of boosterCatalog){
+ const count=storedBoosters[item.id]
+ state.boosters[item.id]=Number.isSafeInteger(count)?Math.max(0,Math.min(99,count)):0
+}
+state.xpVersion=Number.isSafeInteger(state.xpVersion)&&state.xpVersion>0?state.xpVersion:1
+function levelForXP(xp,thresholds=xpForLevel){let level=1;while(level<thresholds.length&&xp>=thresholds[level])level++;return level}
+if(state.xpVersion<2){
+ const oldLevel=levelForXP(state.xp,legacyXPForLevel)
+ if(oldLevel===legacyXPForLevel.length)state.xp=xpForLevel[xpForLevel.length-1]
+ else{
+  const oldFloor=legacyXPForLevel[oldLevel-1],oldCeiling=legacyXPForLevel[oldLevel]
+  const newFloor=xpForLevel[oldLevel-1],newCeiling=xpForLevel[oldLevel]
+  state.xp=Math.round(newFloor+(state.xp-oldFloor)/(oldCeiling-oldFloor)*(newCeiling-newFloor))
+ }
+ state.xpVersion=2
+}
 state.level=levelForXP(state.xp)
+state.tutorialDone=state.tutorialDone===true||state.hits>0||state.best>0||state.kills>0
+state.runMode=state.runMode==='classic'?'classic':'normal'
+if(!skills.some(s=>s[0]===state.skill)||!state.bosses)state.skill='none'
 const save=()=>{try{localStorage.setItem(saveKey,JSON.stringify(state))}catch{}}
+function discover(id){
+ if(!collectionEntries.some(entry=>entry.id===id)||state.finds.includes(id))return false
+ state.finds.push(id)
+ return true
+}
+function showFind(id,automatic=false){
+ if(!state.finds.includes(id))return false
+ replayId=id;replayAutoClose=automatic;replayTimer=automatic?1:0;mode='replay'
+ return true
+}
+function finishReplay(){replayAutoClose=false;replayTimer=0;mode='collection'}
+function updateReplay(dt){
+ if(mode!=='replay'||!replayAutoClose)return
+ replayTimer=Math.max(0,replayTimer-dt)
+ if(replayTimer===0)finishReplay()
+}
+function repairQuest(){
+ if(mode!=='quest'||state.questStage!=='repair')return false
+ state.questStage='done'
+ if(!state.owned.includes(waveHatSkin))state.owned.push(waveHatSkin)
+ const firstRepair=discover('quiet-yard')
+ discover('caught-wave')
+ save()
+ if(firstRepair)showFind('quiet-yard',true)
+ else mode='collection'
+ return true
+}
+save()
 function gainXP(amount){
  let previous=state.level,gained=Math.min(amount,xpForLevel[4]-state.xp)
  state.xp+=gained
@@ -14,7 +129,37 @@ function gainXP(amount){
  return state.level>previous
 }
 const native=(cmd,data='')=>window.webkit?.messageHandlers?.game?.postMessage({cmd,data})
-let W,H,U,T,B,L,R,D,land,now=0,last=0,mode='menu',zones=[],viewSkin=state.skin,game=null,audio,beat=0,nextBeat=0
+let W,H,U,T,B,L,R,D,land,now=0,last=0,mode='menu',zones=[],viewSkin=state.skin,shopTab='hats',shopIndex=0,replayId='',replayAutoClose=false,replayTimer=0,game=null,audio,beat=0,nextBeat=0
+function classic(){return game?.classic===true}
+function recordKey(){return classic()?'classicBest':'best'}
+function perfectRadius(){return .36+(classic()?0:state.upgrades.precision*.025+(game?.focus?.08:0))}
+function buyUpgrade(id){
+ const item=upgradeCatalog.find(item=>item.id===id)
+ if(!item)return false
+ const level=state.upgrades[id],price=item.prices[level]
+ if(price===undefined||state.coins<price)return false
+ state.coins-=price;state.upgrades[id]++;save()
+ return true
+}
+function buyBooster(id){
+ const item=boosterCatalog.find(item=>item.id===id)
+ if(!item||state.coins<item.price||state.boosters[id]>=99)return false
+ state.coins-=item.price;state.boosters[id]++;save()
+ return true
+}
+function buyHat(index){
+ if(!Number.isSafeInteger(index)||index<0||index>=summerHatSkin||state.owned.includes(index))return false
+ const item=caps[index]
+ if(!item||state.coins<item[1])return false
+ state.coins-=item[1];state.owned.push(index)
+ return true
+}
+function claimTask(id){
+ const task=tasks.find(task=>task.id===id)
+ if(!task||state.claimed.includes(id)||state[task.stat]<task.goal)return false
+ state.claimed.push(id);state.coins+=task.coins;gainXP(task.xp);save();note(1046)
+ return true
+}
 function resize(){
  let safe=getComputedStyle(document.querySelector('#safe'))
  W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2.4,Math.sqrt(4200000/W/H))
@@ -80,6 +225,11 @@ function icon(name){
  }else if(name==='tasks'){
   box(-12,-13,24,29,4,'#ffdc83',2.4);box(-7,-16,14,7,2,'#ff7b32',2)
   paint('M-7 2L-2 7L7 -3',null,4,'#056357')
+ }else if(name==='quest'){
+  line(-1,13,-1,-11,white,3);line(-1,-10,-11,-4,white,3);line(-1,-10,11,-4,white,3)
+  oval(-1,-12,4,4,gold);oval(-11,-4,3,3,'#ffdc83');oval(11,-4,3,3,'#ffdc83')
+ }else if(name==='collection'){
+  star(-9,0,9,gold,0,1.5,ink,4,.45);star(8,-5,9,white,.2,1.5,ink,4,.45);star(5,9,7,'#86f5dc',0,1,ink,4,.45)
  }else label(name,0,2,31,white,1.4,white)
 }
 function roundBtn(x,y,id,act,s=U,caption=''){
@@ -101,7 +251,6 @@ function motes(){
   place(x,y);fade(.57+.36*sin(i+now*2));oval(0,0,r,r,'#fff78b');back()
  }
 }
-const tasks=[['hits',15,'Попади по 15 шляпам',12,20],['chain',8,'Собери комбо ×8',20,30],['bosses',3,'Одолей 3 боссов',35,40]]
 function menu(){
  const h=B-T,w=R-L,x=L+w*(land?.281:.5),f=land?1.10:.83
  const ax=L+w*(land?.737:.5),ay=T+h*(land?.50:.506)
@@ -122,11 +271,12 @@ function menu(){
  back()
  logo(x,T+h*(land?.309:.185),U*(land?.92:.855))
  const y=T+h*(land?.63:.772)
- if(state.best>0){
+ const menuBest=state.runMode==='classic'?state.classicBest:state.best
+ if(menuBest>0){
    place(x,y-61*U,U);box(-91,-15,182,32,16,'#102137dc');place(-67,1,.71);icon('cup');back()
-   label('Рекорд  '+state.best,13,2,18);back()
+   label('Рекорд  '+menuBest,13,2,18);back()
  }
- button(x,y,244,'ИГРАТЬ',start,true,U*(1+.012*sin(4*now)),true)
+ button(x,y,244,state.runMode==='classic'?'КЛАССИКА':'ИГРАТЬ',start,true,U*(1+.012*sin(4*now)),true)
  const floor=xpForLevel[state.level-1],ceiling=xpForLevel[state.level]||xpForLevel[4],
        progress=state.level===5?1:(state.xp-floor)/(ceiling-floor),py=T+h*(land?.735:.838)
  place(x,py,U)
@@ -135,55 +285,96 @@ function menu(){
  box(-73,4,146*progress,5,2,'#83ef83')
  back()
  let n=T+h*(land?.831:.9)
- roundBtn(x-105*U,n,'skin',()=>{mode='shop';viewSkin=state.skin},U,'Шляпки')
- roundBtn(x,n,'tasks',()=>mode='tasks',U,'Задания')
- roundBtn(x+105*U,n,'?',()=>mode='help',U,'Правила')
- if(tasks.some(([k,v],i)=>state[k]>=v&&!state.claimed.includes(i)))oval(x+19*U,n-18*U,7*U,7*U,'#ff453a',2,white)
+ const navU=Math.min(U,(R-L)/390)
+ roundBtn(x-160*navU,n,'skin',()=>{mode='shop';shopTab='hats';shopIndex=0;viewSkin=state.skin},navU,'Шляпки')
+ roundBtn(x-80*navU,n,'tasks',()=>mode='tasks',navU,'Задания')
+ roundBtn(x,n,'quest',()=>mode='quest',navU,'Квест')
+ roundBtn(x+80*navU,n,'collection',()=>mode='collection',navU,'Находки')
+ roundBtn(x+160*navU,n,'?',()=>mode='help',navU,'Правила')
+ if(tasks.some(task=>state[task.stat]>=task.goal&&!state.claimed.includes(task.id)))oval(x-61*navU,n-18*navU,7*navU,7*navU,'#ff453a',2,white)
  balance();roundBtn(R-34*Math.max(.86,U),T+34*Math.max(.86,U),'sound',sound,Math.max(.86,U))
+ button((L+R)/2,T+39*U,132,'Режим / навыки',()=>mode='skills',false,.74*U)
 }
 
 // Each approach is measured in hat radii, independent of screen size.
 function start(){
  mode='play';beat=0;nextBeat=0
- game={score:0,coins:0,hp:3,chain:0,record:state.best,best:0,hits:0,boss:0,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,train:state.hits===0,xp:0}
+ let isClassic=state.runMode==='classic',shield=!isClassic&&state.boosters.shield>0,magnet=!isClassic&&state.boosters.magnet>0,focus=!isClassic&&state.boosters.focus>0
+ if(shield)state.boosters.shield--
+ if(magnet)state.boosters.magnet--
+ if(focus)state.boosters.focus--
+ game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,kills:0,recordBroken:false,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus}
+ if(shield||magnet||focus)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
+function enemyVelocity(kills,seconds){return 2.625+14*Math.pow(Math.min(seconds,180)/180,1.75)+2.1*(1-Math.exp(-kills*1.42/2.1))+2*(1-Math.exp(-Math.max(0,seconds-180)/60))}
 function wave(){
  let g=game
  if(g.hits%12===9&&!g.boss)g.boss=3
  g.phase='fly';g.t=0;g.p=0
- g.speed=2.65+Math.min(3.9,g.hits*.112)+Math.random()*.35
- g.sec=(g.hits===0?1.46:Math.max(.69,1.21-g.hits*.019))*(.91+Math.random()*.22)
+ g.speed=3.2;g.velocity=enemyVelocity(g.kills,g.run);g.sec=g.speed/g.velocity
  g.dir=g.hits<3?1:Math.random()<.42?-1:1
  g.dist=g.speed;g.offset=0
 }
 function slam(){
  let g=game
- if(g.phase!=='fly'||g.t<.15)return
+ if(g.phase!=='fly')return
  g.phase='drop';g.from=flight(g);g.t=0;g.train=false
  note(620,.105,'triangle',.128,0,105)
 }
 function flight(g){return 1-(1-Math.min(1,g.t/(g.sec*.77)))**2+.039*sin(g.t*7)}
 function impact(){
  let g=game
- g.phase='hit';g.t=0;g.pop=.63
+ const questStageBefore=state.questStage
+ g.summerHatFound=false
+ g.phase='hit';g.t=0;g.pop=.63;state.tutorialDone=true
  g.ok=abs(g.dist)<=1.05
- const perf=abs(g.dist)<.36
+ const perf=abs(g.dist)<perfectRadius()
+ const defeated=!g.boss||g.boss===1
  g.shake=g.ok?perf?9:5:7
  if(g.ok){
   g.hits++;state.hits++;g.chain++;g.best=Math.max(g.chain,g.best);state.chain=Math.max(g.best,state.chain)
+  if(g.chain===10&&discover('pager-x10'))g.pagerFound=true
   let king=g.boss===1
-  if(g.boss){g.boss--;if(king)state.bosses++}
-  let pts=(king?100:perf?25:10)*Math.min(10,g.chain),cash=king?8:perf?2:1
-  let leveled=gainXP((perf?5:1)+(king?40:0))
-  g.score+=pts;g.coins+=cash;state.coins+=cash;state.best=Math.max(state.best,g.score)
-  g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts+(leveled?'  Уровень '+state.level+'!':'')
+  if(g.boss){
+   g.boss--
+   if(king){
+    state.bosses++
+    if(state.bosses===1&&questStageBefore==='locked'){state.questStage='antenna';g.questInvite=true}
+    if(state.bosses===3){
+     if(!state.owned.includes(summerHatSkin))state.owned.push(summerHatSkin)
+     if(discover('summer-2006'))g.summerHatFound=true
+    }
+    if(questStageBefore==='boss'&&g.questTracking){state.questStage='repair';g.questBossFound=true}
+   }
+  }
+  if(g.questTracking&&questStageBefore==='antenna'){
+   if(perf&&++g.questStreak===3){state.questStage='boss';g.questStreak=0;g.signalTime=.7}
+   else if(!perf)g.questStreak=0
+  }
+  let pts=(king?100:perf?25:10)*Math.min(10,g.chain),cash=0
+  if(defeated){
+   const previousKills=state.kills
+   state.kills++;g.kills++
+   let purseBonus=classic()?0:Math.floor(state.kills*state.upgrades.purse/5)-Math.floor(previousKills*state.upgrades.purse/5)
+   cash=(king?5:perf?1:state.kills%3===0?1:0)+purseBonus
+   if(g.magnetKills>0){cash*=2;g.magnetKills--}
+  }
+  g.preciseStreak=perf?g.preciseStreak+1:0
+  if(g.skill==='collector'&&g.preciseStreak===3){cash++;g.preciseStreak=0}
+  let leveled=gainXP((perf?2:state.hits%4===0?1:0)+(king?12:0))
+  g.score+=pts;g.coins+=cash;state.coins+=cash;const keyRecord=recordKey(),newRecord=g.score>state[keyRecord]&&!g.recordBroken;if(newRecord)g.recordBroken=true;state[keyRecord]=Math.max(state[keyRecord],g.score)
+  g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts+(leveled?'  Уровень '+state.level+'!':'')+(newRecord?' · РЕКОРД!':'')+(g.questInvite?' · Новый квест!':'')+(g.questBossFound?' · Телевизор ждёт ремонта':'')+(g.summerHatFound?' · Шляпка найдена!':'')
   note(130,.18,'sine',.25,0,42);let key=440*2**(Math.min(12,g.chain)/12)
   note(key,.16,'triangle',.18,.03);if(perf||king)note(key*1.5,.25,'sine',.09,.12)
   if(king){note(1046,.25,'triangle',.18,.25);g.hp=Math.min(3,g.hp+1)}
   native('impact',perf?'heavy':'light')
  }else{
-  g.hp--;g.chain=0;g.text=g.dist>0?'Рановато!':'Поздно!'
+  if(g.shield){g.shield=false;g.text='Щит спас от промаха!'}
+  else{g.hp--;g.text=g.dist>0?'Рановато!':'Поздно!'}
+  g.preciseStreak=0
+  if(g.questTracking&&questStageBefore==='antenna')g.questStreak=0
+  if(g.skill==='mycelium'&&!g.myceliumUsed){g.myceliumUsed=true;g.text+=' · Мицелий'}else g.chain=0
   note(210,.32,'triangle',.16,0,65);native('impact','miss')
  }
  for(let i=0;i<24;i++){
@@ -193,14 +384,14 @@ function impact(){
  save()
 }
 function advance(dt){
- let g=game;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt)
+ let g=game;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt);g.signalTime=Math.max(0,g.signalTime-dt)
  g.sparks=g.sparks.filter(p=>{p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=615*dt;p.age+=dt;return p.age<.57})
+ if(g.phase==='hit')g.dist-=g.velocity*dt
  if(g.phase==='fly'){
-    g.dist=g.speed*(1-g.t/g.sec)
-    if(g.train&&g.dist<=0){g.t=g.sec;g.dist=0}
+    g.dist-=g.velocity*dt
     if(g.dist< -1.32){g.from=flight(g);g.t=0;g.phase='drop'}
  }else if(g.phase==='drop'){
-    if(g.t>=.115)impact()
+    g.dist-=g.velocity*Math.min(dt,Math.max(0,.115-(g.t-dt)));if(g.t>=.115)impact()
  }else if(g.t>(g.ok?.185:.47)){
    if(g.hp<=0){mode='over';note(175,.43,'triangle',.13);note(110,.6,'triangle',.13,.22)}
    else wave()
@@ -214,7 +405,7 @@ function heart(x,y,s,on){
 function gameFrame(){
  let g=game,x=W/2,u=Math.min(W/386,(B-T)/625),y=H*.78-15*u,
      scale=(g.boss? .79:.58)*u,r=scale*71,hat=y-193*scale,
-     ready=abs(g.dist)<=1.05,perfect=abs(g.dist)<.36,mark=ready?'#abff37':white,
+     ready=abs(g.dist-(g.phase==='fly'?g.velocity*.115:0))<=1.05,perfect=abs(g.dist-(g.phase==='fly'?g.velocity*.115:0))<perfectRadius(),mark=ready?'#abff37':white,
      h=g.phase==='fly'?flight(g):g.phase==='drop'?g.from*(1-Math.min(1,g.t/.115)**2):0
  let fy=hat-(g.boss?35:0)*scale,hy=fy-(fy-(T+(B-T)*.34))*h,
     hx=x+r*g.dir*g.dist,hit=g.phase==='hit'
@@ -238,6 +429,7 @@ function gameFrame(){
  if(g.phase==='drop'){
   place(x,hy,u);paint('M-38 -52L-20 -165L-12 -118L3 -198L23 -107L39 -156L36 -32', '#ffff95cb');back()
  }
+ if(g.skill==='trail'&&ready&&!hit)oval(x,fy,12*u,5*u,'#fff9a8',2,white)
  if(ready&&!hit)glow(x,hy-45*u,96*u,'#fbff72cf')
  hero(x,hy-46*u,.5*u,hit?.07:sin(g.run*5)*.11,g.run,state.skin,1-squish*.16,hit&&!g.ok?1:0)
  if(g.pop>0)label(g.text,x,T+(B-T)*.21-(.63-g.pop)*40*u,25*u,g.ok?gold:'#ff9d87',6*u,ink,W*.87)
@@ -246,14 +438,25 @@ function gameFrame(){
  let q=Math.max(.82,U)
  for(let i=0;i<3;i++)heart(L+(27+i*34)*q,T+32*q,.79*q,g.hp>i)
  label(g.score,x,T+37*q,42*q,white,8*q)
- if(g.chain>1)label('КОМБО ×'+g.chain,x,T+80*q,20*q,gold,5*q)
+ label('Рекорд: '+state[recordKey()],x,T+68*q,15*q,gold,3*q)
+ if(g.chain>1)label('КОМБО ×'+g.chain,x,T+93*q,18*q,gold,5*q)
+ let buffs=[]
+ if(g.shield)buffs.push('ЩИТ')
+ if(g.magnetKills)buffs.push('МАГНИТ '+g.magnetKills)
+ if(g.focus)buffs.push('ФОКУС')
+ if(buffs.length)label(buffs.join(' · '),x,T+118*q,13*q,gold,3*q)
  roundBtn(R-35*q,T+35*q,'pause',pause,q)
  let bot=H*.78+(B-H*.78)*.51
  if(g.boss){label('БОСС   '+g.boss+' / 3',x,bot-27*U,20*U,'#ffb6cf',4*U)}
- let txt=hit?(g.ok?'Ещё!':'Попробуй снова'):ready?(perfect?'БЕЙ!':'ЖМИ!'):g.hits<3?'Жми, когда шляпа под тобой':'Поймай момент'
+ if(g.signalTime>0){
+  let pulse=.78+.22*sin(now*24)
+  place(L+44*U,T+130*U,pulse);star(0,0,13,gold,now*1.8,2,ink,4,.45);back()
+  label('СИГНАЛ',L+92*U,T+130*U,13*U,gold,3*U,ink,92*U)
+ }
+ let txt=hit?(g.ok?'Ещё!':'Попробуй снова'):ready?(perfect?'БЕЙ!':'ЖМИ!'):!state.tutorialDone?'Жми, когда шляпа под тобой':''
  let w=(ready&&!hit?171:333)*U
- box(x-w/2,bot-21*U,w,44*U,21*U,ready&&!hit?'#ccfc4f':'#101b36dc',3*U,ink)
- label(txt,x,bot+2*U,(ready&&!hit?27:18)*U,ready&&!hit?ink:white,0,ink,w-16*U)
+ if(txt){box(x-w/2,bot-21*U,w,44*U,21*U,ready&&!hit?'#ccfc4f':'#101b36dc',3*U,ink)
+ label(txt,x,bot+2*U,(ready&&!hit?27:18)*U,ready&&!hit?ink:white,0,ink,w-16*U)}
  if(g.hits>=3&&!g.boss)label('До босса  '+(9-g.hits%12),x,bot+44*U,16*U,white,4*U)
 }
 function pause(){if(mode==='play')mode='pause'}
@@ -274,18 +477,31 @@ function panel(){
  box(-175,-232,350,469,34,'#0c182e',5)
  box(-175,-239,350,469,34,grad(-238,226,'#12666f','#09394c','#12243f'),5)
  box(-167,-231,334,453,27,null,2,'#469d98')
- let title={tasks:'Задания',shop:'Шляпки',help:'Как играть',pause:'Пауза',over:game&&game.score>game.record?'Новый рекорд!':'Игра окончена'}[mode]
+ let title={skills:'Режим и навыки',tasks:'Задания',quest:'Квест',collection:'Найденное',shop:'Магазин',help:'Как играть',pause:'Пауза',over:game&&game.score>game.record?'Новый рекорд!':'Игра окончена'}[mode]
  label(title,0,-184,31,gold,6,ink,288)
  back()
  const btn=(yy,t,f,p=false,w=257)=>button(x,y+s*yy,w,t,f,p,s)
- const tag=(txt,yy,sz=20,c=white)=>label(txt,x,y+s*yy,sz*s,c,0,ink,304*s)
+ const tag=(txt,yy,sz=20,c=white,max=304)=>label(txt,x,y+s*yy,sz*s,c,0,ink,max*s)
  if(mode==='over'){
   tag(game.score,-101,57)
-  tag('Рекорд  '+state.best,-47,21,gold)
+  tag('Рекорд  '+state[recordKey()],-47,21,gold)
   tag('Комбо ×'+game.best+'     Монеты +'+game.coins,-10,19)
   tag('Опыт +'+game.xp+' XP',22,19,gold)
-  btn(69,'ЕЩЁ РАЗ',start,true);btn(143,copied||'Поделиться',share,false,214)
-  tag('В меню',200,19);area(x,y+s*200,166*s,44*s,home)
+  const eventLines=[]
+  if(game.pagerFound)eventLines.push('Пейджер: сигнал пойман. Черепаха уже спит.')
+  if(game.questInvite)eventLines.push('В лесу снова слышен сигнал. Найди источник точными ударами.')
+  eventLines.forEach((line,i)=>tag(line,40+i*14,12,gold,310))
+  btn(eventLines.length?103:69,'ЕЩЁ РАЗ',start,true)
+  btn(eventLines.length?160:153,copied||'Поделиться',share,false,214)
+  tag('В меню',211,19);area(x,y+s*211,166*s,44*s,home)
+ }else if(mode==='skills'){
+  tag('Режим игры',-125,19,gold)
+  btn(-79,state.runMode==='classic'?'Классика (без бонусов)':'Обычный',()=>{state.runMode=state.runMode==='classic'?'normal':'classic';save()},true,292)
+  const skill=skills.find(s=>s[0]===state.skill)||skills[0]
+  tag(state.bosses?skill[1]:'Навыки после первого босса',-12,21)
+  if(state.bosses){tag(skill[2],30,15,gold);btn(82,'Сменить навык',()=>{state.skill=skills[(skills.findIndex(s=>s[0]===state.skill)+1)%skills.length][0];save()},false,280)}
+  tag('Смена бесплатна. В классике навыки отключены.',139,13)
+  btn(191,'В меню',home)
  }else if(mode==='pause'){
   tag('Счёт  '+game.score,-101,27)
   btn(-25,'ДАЛЬШЕ',()=>mode='play',true)
@@ -299,36 +515,125 @@ function panel(){
   tag('Попади в центр для бонуса.',108,18,gold)
   btn(171,'ИГРАТЬ',start,true)
  }else if(mode==='shop'){
-  let [n,price]=caps[viewSkin],owned=state.owned.includes(viewSkin)
-  hero(x,y-35*s+sin(now*3)*6*s,.72*s,.08,now,viewSkin)
-  roundBtn(x-128*s,y-49*s,'‹',()=>viewSkin=(viewSkin+caps.length-1)%caps.length,s)
-  roundBtn(x+128*s,y-49*s,'›',()=>viewSkin=(viewSkin+1)%caps.length,s)
-  tag(n,55,26)
-  tag('Монеты   '+state.coins,94,19,gold)
-  btn(161,owned?state.skin===viewSkin?'НАДЕТО':'НАДЕТЬ':state.coins>=price?'КУПИТЬ ЗА '+price:'Нужно '+price+' монет',()=>{
-    if(!owned){if(state.coins<price){note(130);return}state.coins-=price;state.owned.push(viewSkin)}
+  const tabs=[['hats','Шляпки'],['upgrades','Апгрейды'],['boosters','Бустеры']]
+  tabs.forEach(([key,text],i)=>{
+   let tx=x+(i-1)*107*s,ty=y-132*s,active=shopTab===key
+   place(tx,ty,s);box(-49,-21,98,42,12,active?'#ffe658':'#0b5964',2,active?'#fff39a':'#61d6c9')
+   label(text,0,1,16*s,active?ink:white,1,ink,90*s);back()
+   area(tx,ty,98*s,52*s,()=>{shopTab=key;shopIndex=0})
+  })
+  if(shopTab==='hats'){
+   let [n,price]=caps[viewSkin],owned=state.owned.includes(viewSkin),special=viewSkin>=summerHatSkin
+   hero(x,y-10*s+sin(now*3)*5*s,.52*s,.08,now,viewSkin)
+   roundBtn(x-128*s,y-10*s,'‹',()=>viewSkin=(viewSkin+caps.length-1)%caps.length,s)
+   roundBtn(x+128*s,y-10*s,'›',()=>viewSkin=(viewSkin+1)%caps.length,s)
+   tag(n,77,25)
+   tag('Монеты  '+state.coins,113,18,gold)
+   if(special&&!owned)tag(viewSkin===summerHatSkin?'Откроется после 3-й победы над боссом':'Награда за квест',143,13,gold,300)
+   btn(170,owned?state.skin===viewSkin?'НАДЕТО':'НАДЕТЬ':special?'ЗАКРЫТО':state.coins>=price?'КУПИТЬ ЗА '+price:'Нужно '+price+' монет',()=>{
+    if(!owned&&!buyHat(viewSkin)){note(130);return}
     state.skin=viewSkin;save();home()
-  },owned||state.coins>=price,279)
+   },owned||!special&&state.coins>=price,279)
+  }else if(shopTab==='upgrades'){
+   const item=upgradeCatalog[shopIndex%upgradeCatalog.length],level=state.upgrades[item.id],price=item.prices[level]
+   roundBtn(x-128*s,y-75*s,'‹',()=>shopIndex=(shopIndex+upgradeCatalog.length-1)%upgradeCatalog.length,s)
+   roundBtn(x+128*s,y-75*s,'›',()=>shopIndex=(shopIndex+1)%upgradeCatalog.length,s)
+   tag(item.name,-75,23,white,210)
+   tag(item.description,-32,17,gold)
+   tag(item.id==='precision'?'Бонус точности, но не защиты':'Бонус монет автоматически за каждые 5 врагов',3,14,gold)
+   tag('Уровень  '+level+' / '+item.max,43,18)
+   tag(level===item.max?'Максимальный уровень':'Цена  '+price+' монет',79,17,gold)
+   tag('Баланс  '+state.coins,111,16)
+   btn(170,level===item.max?'МАКСИМУМ':'УЛУЧШИТЬ',()=>{if(!buyUpgrade(item.id))note(130)},level<item.max&&state.coins>=price,279)
+  }else{
+   const item=boosterCatalog[shopIndex%boosterCatalog.length]
+   roundBtn(x-128*s,y-75*s,'‹',()=>shopIndex=(shopIndex+boosterCatalog.length-1)%boosterCatalog.length,s)
+   roundBtn(x+128*s,y-75*s,'›',()=>shopIndex=(shopIndex+1)%boosterCatalog.length,s)
+   tag(item.name,-75,22,white,210)
+   tag(item.description,-31,17,gold)
+   tag('В запасе  '+state.boosters[item.id],12,19)
+   tag('Автоматически включится в следующем забеге',49,15,gold)
+   tag('Цена  '+item.price+' · Баланс  '+state.coins,88,16)
+   btn(170,'КУПИТЬ БУСТЕР',()=>{if(!buyBooster(item.id))note(130)},state.coins>=item.price,279)
+  }
  }else if(mode==='tasks'){
-  tasks.forEach(([key,goal,txt,prize,xp],i)=>{
-    let yy=-119+i*98,earned=state.claimed.includes(i),ready=state[key]>=goal
-    tag(txt,yy,19)
-    if(ready&&!earned)btn(yy+39,'Забрать  +'+prize+' монет, '+xp+' XP',()=>{state.claimed.push(i);state.coins+=prize;gainXP(xp);save();note(1046)},false,270)
-    else tag(earned?'Получено  +'+prize+' монет · +'+xp+' XP':state[key]+' / '+goal+' · +'+prize+' монет · +'+xp+' XP',yy+34,16,gold)
+   tasks.forEach((task,i)=>{
+    let yy=-119+i*98,earned=state.claimed.includes(task.id),ready=state[task.stat]>=task.goal
+    tag(task.text,yy,19)
+    if(ready&&!earned)btn(yy+39,'Забрать  +'+task.coins+' монет, '+task.xp+' XP',()=>claimTask(task.id),false,270)
+    else tag(earned?'Получено  +'+task.coins+' монет · +'+task.xp+' XP':state[task.stat]+' / '+task.goal+' · +'+task.coins+' монет · +'+task.xp+' XP',yy+34,16,gold)
   })
   tag('Монеты  '+state.coins,177,20)
+ }else if(mode==='quest'){
+  const stages={
+   locked:['Сигнал пока не слышен','Победи первого босса, чтобы открыть квест.'],
+   antenna:['Найти антенну','Три точных попадания подряд за один забег.'],
+   boss:['Поймать сигнал','Антенна найдена. Победи любого босса.'],
+   repair:['Починить телевизор','Сигнал пойман. Починка бесплатна.'],
+   done:['Квест завершён','Телевизор работает. Шляпка уже в коллекции.']
+  }[state.questStage]
+  tag(stages[0],-119,23,gold)
+  tag(stages[1],-76,17,white,300)
+  if(state.questStage==='antenna')tag('Промах или обычный удар сбросит серию.',-54,13,'#c7d5e6',300)
+  const stepIndex={locked:0,antenna:1,boss:2,repair:3,done:4}[state.questStage]
+  const labels=['Победи первого босса','Найди антенну: 3 точных удара подряд','Победи босса','Почини телевизор']
+  labels.forEach((step,i)=>tag((i<stepIndex?'✓':i===stepIndex?'›':'·')+' '+step,-14+i*38,16,i<stepIndex?'#91f2ba':i===stepIndex?gold:'#a9b5c9',310))
+  if(state.questStage==='repair')btn(138,'ПОЧИНИТЬ ТЕЛЕВИЗОР',repairQuest,true,290)
+  else if(state.questStage==='done')btn(143,'ПОВТОРИТЬ ЭПИЗОД',()=>showFind('quiet-yard'),false,270)
+  else tag('Награда: особая косметическая шляпка',151,14,gold)
+  btn(204,'В меню',home)
+ }else if(mode==='collection'){
+  collectionEntries.forEach((entry,i)=>{
+   const yy=-118+i*68,found=state.finds.includes(entry.id)
+   place(x,y+s*yy,s)
+   box(-135,-31,270,62,15,found?grad(-31,31,'#ffef76','#ffd22d','#f39a1a'):grad(-31,31,'#315269','#203b53','#172d45'),4,found?'#61352c':'#152b40')
+   box(-131,-27,262,54,12,null,1.5,found?'#fff3a0':'#61738a')
+   label(found?entry.name:'???',0,-8,18*s,found?ink:'#c4cedc',0,ink,248*s)
+   label(found?entry.hint:'Ещё не найдено',0,15,11*s,found?'#7b411d':'#a9b5c9',0,ink,248*s)
+   back()
+   area(x,y+s*yy,270*s,62*s,()=>{if(found)showFind(entry.id)})
+  })
+  tag(state.finds.length+' / '+collectionEntries.length+' находки',157,15,gold)
+  btn(198,'В меню',home)
  }
  if(!['pause','over'].includes(mode))roundBtn(x+153*s,y-213*s,'×',home,s)
+}
+function replayFrame(){
+ ctx.fillStyle='#06142ce8';ctx.fillRect(0,0,W,H)
+ const x=(L+R)/2,y=(T+B)/2,s=Math.min((R-L)/390,(B-T)/520,1.35)
+ const entry=collectionEntries.find(item=>item.id===replayId)
+ place(x,y,s)
+ box(-174,-225,348,450,30,'#0c182e',5)
+ box(-166,-217,332,434,24,grad(-215,216,'#12666f','#09394c','#12243f'),4,'#469d98')
+ label(entry?entry.name:'Находка',0,-175,29,gold,5,ink,300)
+ if(replayId==='quiet-yard'){
+  sleepyTurtle(0,18,1.55,replayAutoClose?1-replayTimer:Math.abs(sin(now*1.6)))
+  label('Субботнее шоу «Тихий двор»',0,108,16,white,3,ink,300)
+  label('БИП! Будильник!',0,139,14,gold,2,ink,280)
+ }else if(replayId==='pager-x10'){
+  box(-106,-50,212,116,18,'#d7e5cd',4,'#252643')
+  box(-96.5,-40,193,96,12,'#b7d5ab',2,'#61765c')
+  label('ЛЕСНОЙ ПЕЙДЖЕР',0,-20,12,'#324937',0,ink,174)
+  label('Сигнал пойман.',0,4,14,'#263d33',0,ink,180)
+  label('Черепаха уже спит.',0,27,13,'#263d33',0,ink,184)
+ }else if(replayId==='summer-2006'||replayId==='caught-wave'){
+  hero(0,30,1.02,.04,now,replayId==='summer-2006'?summerHatSkin:waveHatSkin)
+  label(replayId==='summer-2006'?'Третья победа над боссом':'Награда за квест',0,136,14,white,3,ink,300)
+ }else label(entry?entry.description:'',0,30,16,white,2,ink,300)
+ back()
+ button(x,y+176*s,230,replayAutoClose?'ПРОПУСТИТЬ':'В КОЛЛЕКЦИЮ',finishReplay,false,s)
 }
 function render(){
  zones=[];ctx.drawImage(sky,0,0,W,H);motes()
  if(mode==='menu')menu()
  else if(mode==='play')gameFrame()
+ else if(mode==='replay')replayFrame()
  else panel()
 }
 function frame(ms){
  const dt=Math.min(.05,(ms-last)/1000);last=ms;now+=dt
  if(mode==='play'){advance(dt);music()}
+ updateReplay(dt)
  if(mode!=='over')copied=''
  render();requestAnimationFrame(frame)
 }
@@ -338,12 +643,19 @@ canvas.addEventListener('pointerdown',e=>{
  unlock();const z=target(e.clientX,e.clientY)
  if(z){note(554,.09,'triangle');z.act();render()}
  else if(mode==='play')slam()
+ else if(mode==='replay')finishReplay()
 })
 canvas.addEventListener('pointermove',e=>canvas.style.cursor=mode==='play'||target(e.clientX,e.clientY)?'pointer':'default')
 window.addEventListener('keydown',e=>{
  if(e.repeat)return
- if(e.code==='Escape'||e.code==='KeyP'){if(mode==='pause')mode='play';else if(mode==='play')pause();else home()}
- if(e.code==='Space'||e.code==='Enter'){e.preventDefault();unlock();if(mode==='play')slam();else if(mode==='pause')mode='play';else start()}
+ if(e.code==='Escape'||e.code==='KeyP'){if(mode==='pause')mode='play';else if(mode==='play')pause();else if(mode==='replay')finishReplay();else home()}
+ if((e.code==='Space'||e.code==='Enter')&&['menu','over','play','pause','replay'].includes(mode)){
+  e.preventDefault();unlock()
+  if(mode==='play')slam()
+  else if(mode==='pause')mode='play'
+  else if(mode==='replay')finishReplay()
+  else start()
+ }
 })
 window.addEventListener('resize',resize)
 window.addEventListener('pagehide',pause)

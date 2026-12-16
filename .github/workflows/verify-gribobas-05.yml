@@ -1,0 +1,33 @@
+name: Verify GRIBOBAS 0.5 ZIP
+on:
+  pull_request:
+    branches: [beta]
+    paths:
+      - Game/**
+      - Tests/**
+      - .github/workflows/verify-gribobas-05.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run gameplay tests
+        run: node Tests/game.cjs
+      - name: Play the exact offline ZIP
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+          python3 Tests/package-local-vibe.py --version 0.5.0
+          unzip -q dist/GRIBOBAS-0.5.0-Local-Vibe.zip -d dist/unpacked
+          node Tests/local-vibe-05.cjs dist/unpacked/index.html dist/screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GRIBOBAS-0.5.0-Local-Vibe-preview
+          path: |
+            dist/GRIBOBAS-0.5.0-Local-Vibe.zip
+            dist/screenshots/*.png
