@@ -1,0 +1,35 @@
+name: Publish Gribobas 0.4
+on:
+  push:
+    branches: [download/beta-0.4-preview]
+    paths: [.github/workflows/publish-gribobas-04.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package and check beta
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p package
+          cp 'ГРИБОБАС 0.4.html' package/index.html
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          s=Path('package/index.html').read_text()
+          scripts=re.findall(r'<script>(.*?)</script>',s,re.S)
+          assert scripts and len(s)>30000
+          Path('/tmp/gribobas-check.js').write_text('\n'.join(scripts))
+          PY
+          node --check /tmp/gribobas-check.js
+          printf '%s\n' 'ГРИБОБАС 0.4 — предварительная бета. Откройте index.html в Local Vibe. RPG-навыки и полная игровая проверка пока не завершены.' > package/README.txt
+          (cd package && zip -r ../Gribobas-0.4.zip .)
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.4.0-beta Gribobas-0.4.zip 'ГРИБОБАС 0.4.html#ГРИБОБАС 0.4.html' --target "$GITHUB_SHA" --title 'ГРИБОБАС 0.4' --prerelease --notes 'Предварительная веб-бета для Local Vibe: непрерывное движение гномов, усложнение к третьей минуте, медленная экономика, рекорд и одноразовое обучение. RPG-навыки пока не включены. Синтаксис проверен, полноценное тестирование не завершено. ZIP содержит index.html.'
