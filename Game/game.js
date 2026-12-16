@@ -773,8 +773,9 @@ function panel(){
   }
   volumeRow('musicVolume','Музыка',-25)
   volumeRow('sfxVolume','Звуковые эффекты',54)
-  btn(113,state.visualEffects?'Визуальные эффекты: вкл.':'Визуальные эффекты: выкл.',()=>{state.visualEffects=!state.visualEffects;save()},false,305)
-  btn(163,state.sound?'Звук: вкл.':'Звук: выкл.',sound,false,138)
+  tag('Визуальные эффекты',107,14,gold)
+  button(x-82*s,y+145*s,142,state.visualEffects?'Визуал: вкл.':'Визуал: выкл.',()=>{state.visualEffects=!state.visualEffects;save()},false,s)
+  button(x+82*s,y+145*s,142,state.sound?'Звук: вкл.':'Звук: выкл.',sound,false,s)
   btn(214,'НАЗАД',closeSettings,true,162)
  }else if(mode==='pause'){
   tag('Счёт  '+game.score,-101,27)
