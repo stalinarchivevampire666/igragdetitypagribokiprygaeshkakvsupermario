@@ -379,6 +379,7 @@ async function testOfflineUpgrade(){
   }
  }
  cacheData.set('gribobas-beta-0.2.0',createCache())
+ cacheData.set('gribobas-beta-0.7.0',createCache())
  const savedProgress=JSON.stringify({coins:42,xp:80,hits:15,owned:[0,2]})
  const storage=new Map([['tipa-gribok-1',savedProgress]])
  let skipped=false,claimed=false
@@ -402,7 +403,7 @@ async function testOfflineUpgrade(){
  assert.equal(skipped,true)
  await dispatch('activate',{})
  assert.equal(claimed,true)
- assert.deepEqual(await caches.keys(),['gribobas-beta-0.7.0'])
+ assert.deepEqual(await caches.keys(),['gribobas-0.7.0-release'])
  assert.equal(storage.get('tipa-gribok-1'),savedProgress)
  let offlineResponse
  handlers.fetch({
@@ -686,3 +687,15 @@ soundCalls=0;game.dist=0;impact(true);assert.equal(soundCalls,5);assert.equal(ga
 soundCalls=0;state.sound=false;showCoinReward(game,2);assert.equal(soundCalls,0);assert.equal(game.coinPopCash,2)
 `,pacingHud.context)
 console.log('OK: time/score progression HUD, hazard classification and credited coin feedback')
+
+const centeredWarning=makeContext({sound:false})
+vm.runInNewContext(runnableScript+`
+for(const [w,h] of [[320,640],[390,844],[844,390]]){
+ L=12;R=w-12;T=20;B=h-16
+ const d=dangerBannerLayout()
+ assert.equal(d.x,w/2);assert.ok(Math.abs((d.y-T)/(B-T)-.42)<1e-9)
+ assert.ok(d.x-153*d.scale>=L&&d.x+153*d.scale<=R)
+ assert.ok(d.y-50*d.scale>T&&d.y+50*d.scale<B-45)
+}
+`,centeredWarning.context)
+console.log('OK: centered danger banner in compact, standard and landscape safe areas')
