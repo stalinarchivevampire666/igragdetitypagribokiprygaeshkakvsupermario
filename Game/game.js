@@ -589,6 +589,26 @@ function drawUnlockMeters(g){
   if(value>0)box(left+5,y+13*s,(width-10)*value,4*s,2*s,i===0?'#76e9c0':'#ffcf59')
  })
 }
+function dangerBannerLayout(){
+ const w=R-L,h=B-T
+ return {x:(L+R)/2,y:T+.42*h,scale:Math.min(w/390,h/510,1.2)}
+}
+function drawDangerBanner(g){
+ if(!enemyDanger(g))return
+ const {x,y,scale}=dangerBannerLayout(),pulse=dangerFlash(now)
+ place(x,y,scale)
+ // The pulse is confined to the outline; the message remains readable.
+ box(-153,-50,306,100,21,'#240a1dda',3,'#ff4259')
+ place();fade(pulse)
+ box(-151,-48,302,96,19,null,4,'#ff263f')
+ line(-92,35,92,35,'#ff4055',3)
+ back()
+ paint('M-130 -11L-111 -43L-92 -11Z','#ff4654',3,'#ffc3b4')
+ label('!',-111,-22,20,white,2,'#681628')
+ label('НЕ БЕЙ',11,-14,48,white,4,'#891733',224)
+ label('ПРОПУСТИ, ЧТОБЫ ВЫЖИТЬ',0,18,15,'#ffe5d8',2,'#6e1a2d',273)
+ back()
+}
 function gameFrame(){
  let g=game,x=W/2,u=Math.min(W/386,(B-T)/625),y=H*.78-15*u,
      scale=(g.enemy?.tier===2?.68:g.boss||g.enemy?.tier===3?.79:.58)*u,r=scale*71,hat=y-193*scale,
@@ -602,6 +622,7 @@ function gameFrame(){
  if(strikeImpact&&g.ok)hy=fy+scale*85*sin(Math.min(1,g.t/.185)*PI)
  place(sin(now*157)*u*g.shake,cos(now*197)*u*g.shake)
  if(g.boss){ctx.fillStyle='#80026736';ctx.fillRect(0,0,W,H)}
+ drawDangerBanner(g)
  
  place(x,fy,u)
  if(!hit){
@@ -655,10 +676,7 @@ function gameFrame(){
  roundBtn(R-35*q,T+35*q,'pause',pause,q)
  drawUnlockMeters(g)
  let bot=Math.min(H*.78+(B-H*.78)*.51,B-42*Math.max(.8,U)-23*U-6)
- if(enemyDanger(g)){
-  label('ОПАСНО · НЕ БЕЙ',x,bot-48*U,22*U,'#fff2aa',5*U,ink,W*.9)
-  label('Пропусти, чтобы выжить',x,bot-24*U,14*U,white,3*U,ink,W*.88)
- }else if(g.enemy&&g.enemy.tier>0){
+ if(g.enemy&&g.enemy.tier>0){
   const name=(g.enemy.tier===3?'БОСС · ':g.enemy.tier===2?'МИНИ-БОСС · ':'')+g.enemy.name
   label(name,x,bot-50*U,16*U,g.enemy.color,4*U,ink,W*.88)
   label('HP '+g.enemyHP+' / '+g.enemy.hp,x,bot-27*U,18*U,white,4*U)
