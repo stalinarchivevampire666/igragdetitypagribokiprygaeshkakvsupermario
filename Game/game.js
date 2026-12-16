@@ -645,7 +645,7 @@ function gameFrame(){
  }
  roundBtn(R-35*q,T+35*q,'pause',pause,q)
  drawUnlockMeters(g)
- let bot=H*.78+(B-H*.78)*.51
+ let bot=Math.min(H*.78+(B-H*.78)*.51,B-42*Math.max(.8,U)-23*U-6)
  if(enemyDanger(g)){
   label('ОПАСНО · НЕ БЕЙ',x,bot-48*U,22*U,'#fff2aa',5*U,ink,W*.9)
   label('Пропусти: удар закончится поражением',x,bot-24*U,14*U,white,3*U,ink,W*.88)
