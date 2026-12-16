@@ -107,3 +107,99 @@ function logo(x,y,s){
  }
  back()
 }
+
+// A run's score selects scenery only. These boundaries are shared by both modes.
+const runLocations=[
+ {min:0,name:'Лес'},
+ {min:250,name:'Стеклянная топь'},
+ {min:750,name:'Станция «Янтарь»'},
+ {min:1500,name:'Споровые гроты'}
+]
+function locationForScore(score){
+ for(let i=runLocations.length-1;i>0;i--)if(score>=runLocations[i].min)return i
+ return 0
+}
+
+function drawRunLocation(zone,w,h){
+ if(!zone){forest(w,h);return}
+ const rand=seeded(7091+zone*193),g=h*.78
+ const palettes=[
+  ['#271831','#663c80','#b288b8','#2b1d49','#180f2c','#c7a6eb'],
+  ['#372634','#8f514a','#f7af70','#5a3933','#27212e','#ffca8d'],
+  ['#0e2131','#1c4866','#438396','#163d57','#0d2338','#a1edd9']
+ ]
+ const [top,mid,light,soil,shadow,edge]=palettes[zone-1]
+ const rect=(x,y,b,d,c)=>{ctx.fillStyle=c;ctx.fillRect(x*w,y*h,b*w,d*h)}
+ const poly=(points,c)=>{
+  ctx.beginPath();points.forEach(([x,y],i)=>{if(i)ctx.lineTo(x*w,y*h);else ctx.moveTo(x*w,y*h)})
+  ctx.closePath();ctx.fillStyle=c;ctx.fill()
+ }
+ const ellipse=(x,y,rx,ry,c)=>{
+  ctx.beginPath();ctx.ellipse(x*w,y*h,rx*w,ry*h,0,0,Math.PI*2);ctx.fillStyle=c;ctx.fill()
+ }
+ ctx.fillStyle=grad(0,g,top,mid,light);ctx.fillRect(0,0,w,h)
+ if(zone===1){
+  // Clear a quiet lane through the reeds so the target silhouette remains visible.
+  ellipse(.68,.32,.115,.068,'#ebcdf4');ellipse(.68,.304,.104,.059,'#b991c6')
+  for(let layer=0;layer<3;layer++){
+   const horizon=.57+layer*.034,c=['#be97c2','#9870aa','#74578e'][layer]
+   const hills=[[-.05,.78],[-.05,horizon]]
+   for(let i=0;i<15;i++)hills.push([i/14,horizon-rand()*.085])
+   hills.push([1.05,.78]);poly(hills,c)
+  }
+  rect(0,.66,1,.12,'#604978')
+  for(let i=0;i<68;i++){
+   const y=.667+rand()*.106,x=rand()
+   rect(x,y,.014+rand()*.14,.0019,i%4?'#ac80b8':'#e0c3e6')
+  }
+  for(const x of [.03,.11,.21,.77,.89,.97]){
+   const y=.735+rand()*.04,a=.06+rand()*.13,k=.022+rand()*.021
+   poly([[x-k,y],[x-k*.6,y-a*.6],[x+k*.28,y-a],[x+k,y-a*.57],[x+k*.78,y]],'#321e50')
+   poly([[x-.005,y],[x+k*.28,y-a],[x+k,y-a*.57],[x+k*.78,y]],'#bc8de4')
+   poly([[x-k*.6,y-a*.6],[x+k*.28,y-a],[x-.005,y]],'#e5b6fb')
+  }
+ }else if(zone===2){
+  // Roof trusses, a defunct clock and a disused platform at sunset.
+  ellipse(.74,.37,.11,.063,'#ffd7a3')
+  for(let i=0;i<22;i++){
+   const x=i*.05,b=.015+rand()*.044,d=.025+rand()*.09
+   rect(x,.64-d,b,d,'#9b615c')
+  }
+  poly([[0,.19],[.71,.19],[.92,.24],[.24,.32],[0,.31]],'#3c2b42')
+  poly([[0,.29],[.71,.21],[.86,.24],[.12,.34],[0,.34]],'#5a3d4d')
+  for(const x of [.065,.28,.8,.93]){
+   rect(x,.29,.012,.43,'#573a46');rect(x-.006,.68,.025,.02,'#744750')
+  }
+  rect(.052,.37,.18,.069,'#3b2b3c');rect(.059,.376,.166,.057,'#70454c')
+  ctx.fillStyle='#ffdaa3';ctx.font=`bold ${Math.max(9,Math.min(w*.028,h*.027))}px sans-serif`
+  ctx.fillText('ЯНТАРЬ',.142*w,.411*h)
+  ellipse(.83,.37,.038,.023,'#593e4b');ellipse(.83,.37,.032,.018,'#ffcc92')
+  line(.83*w,.37*h,.83*w,.356*h,'#513745',2)
+  line(.83*w,.37*h,.847*w,.374*h,'#513745',2)
+  rect(0,.681,1,.042,'#67454d');rect(0,.716,1,.009,'#ffd197')
+  for(let i=0;i<24;i++)rect(i*.046,.751,.027,.02,'#553c44')
+  rect(0,.743,1,.007,'#e1a77d')
+ }else{
+  // Layered limestone teeth, deep pools, and low bioluminescent mushrooms.
+  for(let i=0;i<24;i++){
+   const x=i/23,d=.052+rand()*.149,b=.023+rand()*.034
+   poly([[x-b,0],[x+b,0],[x+b*.48,d*.56],[x+d*.06,d],[x-b*.31,d*.56]],i%2?'#142d46':'#192e48')
+  }
+  for(let i=0;i<19;i++){
+   const x=i/18,d=.03+rand()*.125,b=.028+rand()*.05
+   poly([[x-b,.78],[x-b*.55,.72-d*.45],[x,.75-d],[x+b*.68,.74-d*.3],[x+b,.78]],i%2?'#244f6b':'#31607a')
+  }
+  for(let i=0;i<44;i++)ellipse(rand(),.2+rand()*.46,.001+rand()*.002,.0016,i%4?'#8aaeb7':'#9df7d4')
+  for(const x of [.04,.15,.25,.72,.84,.91,.98]){
+   const a=.016+rand()*.057,y=.753-a
+   rect(x-.004,y,.008,a,'#74b3c0');ellipse(x,y,.028+a*.19,.01+a*.075,'#256c84')
+   ellipse(x,y-.004,.026+a*.19,.006+a*.035,'#9cebd4')
+  }
+ }
+ ctx.fillStyle=grad(g,h,soil,shadow);ctx.fillRect(0,g,w,h-g)
+ rect(0,.777,1,.007,edge)
+ for(let i=0;i<46;i++){
+  const y=.797+rand()*.18,d=.002+rand()*.006
+  ellipse(rand(),y,.006+rand()*.025,d,i%3?shadow:soil)
+ }
+}

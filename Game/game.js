@@ -20,11 +20,16 @@ const upgradeCatalog=[
 const boosterCatalog=[
  {id:'shield',name:'Споровый щит',description:'Один промах без потери сердца',price:75},
  {id:'magnet',name:'Монетный магнит',description:'Удваивает монеты за 10 поверженных врагов',price:14},
- {id:'focus',name:'Споровый фокус',description:'Шире окно точного удара на один забег',price:90}
+ {id:'focus',name:'Споровый фокус',description:'Шире окно точного удара на один забег',price:90},
+ {id:'dew',name:'Живая роса',description:'Один точный обычный удар лечит сердце',price:18},
+ {id:'beacon',name:'Лесной маяк',description:'Подсвечивает точку удара первые 20 с',price:9},
+ {id:'clock',name:'Песочные часы',description:'25 с показывают время до резкого темпа',price:5},
+ {id:'fork',name:'Камертон',description:'До пяти сигналов перед ударом за 30 с',price:8},
+ {id:'compass',name:'Лесной компас',description:'35 с показывает очки до новой локации',price:7}
 ]
 // Keep this 0.2 task order to migrate previously saved numeric claim indexes.
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
-const SCORE_VERSION='0.6.0'
+const SCORE_VERSION='0.7.0'
 const saveKey='tipa-gribok-1', legacyXPForLevel=[0,80,200,360,560], xpForLevel=[0,150,400,850,1500],
  state={best:0,classicBest:0,recordVersion:'',runMode:'normal',skill:'none',coins:0,skin:0,owned:[0],sound:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,tutorialDone:false,questStage:'locked',finds:[],upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
 try{
@@ -42,7 +47,7 @@ for(const key of ['best','classicBest','coins','hits','kills','bosses','chain'])
 }
 state.skin=Number.isSafeInteger(state.skin)&&state.skin>=0&&state.skin<caps.length?state.skin:0
 state.owned=Array.isArray(state.owned)
- ?[...new Set(state.owned.filter(skin=>Number.isSafeInteger(skin)&&skin>=0&&skin<summerHatSkin))]
+ ?[...new Set(state.owned.filter(skin=>Number.isSafeInteger(skin)&&skin>=0&&skin<caps.length&&!isCollectibleHat(skin)))]
  :[]
 if(!state.owned.includes(0))state.owned.unshift(0)
 state.questStage=questStages.includes(state.questStage)?state.questStage:'locked'
@@ -132,7 +137,7 @@ function gainXP(amount){
  return state.level>previous
 }
 const native=(cmd,data='')=>window.webkit?.messageHandlers?.game?.postMessage({cmd,data})
-let W,H,U,T,B,L,R,D,land,now=0,last=0,mode='menu',zones=[],viewSkin=state.skin,shopTab='hats',shopIndex=0,replayId='',replayAutoClose=false,replayTimer=0,game=null,audio,beat=0,nextBeat=0
+let W,H,U,T,B,L,R,D,land,now=0,last=null,framePending=null,needsResize=true,pageActive=true,mode='menu',zones=[],viewSkin=state.skin,shopTab='hats',shopIndex=0,replayId='',replayAutoClose=false,replayTimer=0,game=null,audio,beat=0,nextBeat=0
 function classic(){return game?.classic===true}
 function recordKey(){return classic()?'classicBest':'best'}
 function perfectRadius(){return .36+(classic()?0:state.upgrades.precision*.025+(game?.focus?.08:0))}
@@ -151,10 +156,10 @@ function buyBooster(id){
  return true
 }
 function buyHat(index){
- if(!Number.isSafeInteger(index)||index<0||index>=summerHatSkin||state.owned.includes(index))return false
+ if(!Number.isSafeInteger(index)||index<0||index>=caps.length||isCollectibleHat(index)||state.owned.includes(index))return false
  const item=caps[index]
  if(!item||state.coins<item[1])return false
- state.coins-=item[1];state.owned.push(index)
+ state.coins-=item[1];state.owned.push(index);save()
  return true
 }
 function claimTask(id){
@@ -163,6 +168,13 @@ function claimTask(id){
  state.claimed.push(id);state.coins+=task.coins;gainXP(task.xp);save();note(1046)
  return true
 }
+let scenery=-1
+function cacheScenery(zone){
+ if(scenery===zone)return
+ ctx=sky.getContext('2d');ctx.setTransform(D,0,0,D,0,0);ctx.lineJoin='round';ctx.lineCap='round';ctx.textAlign='center';ctx.textBaseline='middle'
+ try{drawRunLocation(zone,W,H);scenery=zone}finally{ctx=screenCtx}
+}
+function shownScenery(){return game&&['play','pause','over'].includes(mode)?locationForScore(game.score):0}
 function resize(){
  let safe=getComputedStyle(document.querySelector('#safe'))
  W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2.4,Math.sqrt(4200000/W/H))
@@ -171,22 +183,26 @@ function resize(){
  land=(R-L)/(B-T)>1.05
  U=land?Math.min((B-T)/565,(R-L)/870):Math.min((R-L)/395,(B-T)/725)
  canvas.width=sky.width=Math.ceil(W*D);canvas.height=sky.height=Math.ceil(H*D)
- ctx=sky.getContext('2d');init();forest(W,H);ctx=screenCtx;init()
+ scenery=-1;cacheScenery(shownScenery());init()
  function init(){ctx.setTransform(D,0,0,D,0,0);ctx.lineJoin='round';ctx.lineCap='round';ctx.textAlign='center';ctx.textBaseline='middle'}
 }
 function unlock(){
+ if(!state.sound||!screenActive())return
  try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)()
  if(audio.state!=='running')audio.resume().catch(()=>{})}catch{}
 }
+function suspendSound(){
+ try{if(audio&&audio.state!=='closed'&&audio.state!=='suspended')audio.suspend().catch(()=>{})}catch{}
+}
 function note(freq,dur=.1,type='sine',v=.08,wait=0,end=freq){
- if(!audio||!state.sound)return
+ if(!audio||!state.sound||!screenActive()||audio.state!=='running')return
  let time=audio.currentTime+wait,o=audio.createOscillator(),g=audio.createGain()
  o.type=type;o.frequency.setValueAtTime(freq,time);o.frequency.exponentialRampToValueAtTime(end,time+dur)
  g.gain.setValueAtTime(.0001,time);g.gain.exponentialRampToValueAtTime(v,time+.008);g.gain.exponentialRampToValueAtTime(.0001,time+dur)
  o.connect(g);g.connect(audio.destination);o.start(time);o.stop(time+dur+.02)
 }
 function music(){
- if(!audio||!state.sound||audio.currentTime<nextBeat)return
+ if(!audio||!state.sound||!screenActive()||audio.state!=='running'||audio.currentTime<nextBeat)return
  let i=beat++%32;nextBeat=audio.currentTime+.148
  let root=[196,146.83,164.81,130.81][Math.floor(i/8)]
  if(i%4===0)note(135,.2,'sine',.065,0,46)
@@ -211,10 +227,82 @@ function button(x,y,w,text,act,prime=true,s=U,play=false){
  label(text,play?17:0,2,prime?32:21,prime?ink:white,prime?1.45:0,ink,w-(play?95:30))
  back();area(x,y,w*s,(h+8)*s,act)
 }
+function clockInfo(g){
+ return g.clockUntil>g.run&&g.run<36?Math.ceil(36-g.run):null
+}
+function compassInfo(g){
+ if(!(g.compassUntil>g.run))return null
+ const next=runLocations.find(region=>region.min>g.score)
+ return next?{name:next.name,points:next.min-g.score}:null
+}
+function playForkCue(g,previousDist){
+ if(g.classic||g.enemy?.decoy||g.forkSent||g.forkCues<=0||!(g.forkUntil>g.run)||!state.sound||!screenActive()||audio?.state!=='running')return false
+ const threshold=g.velocity*.245
+ if(!(previousDist>threshold&&g.dist<=threshold&&g.dist>=g.velocity*.065))return false
+ g.forkSent=true;g.forkCues--;note(740,.08,'triangle',.12)
+ return true
+}
+function activeEffects(g){
+ if(!g||g.classic)return []
+ const rows=[]
+ if(g.shield)rows.push(['shield','1'])
+ if(g.magnetKills>0)rows.push(['magnet',String(g.magnetKills)])
+ if(g.focus)rows.push(['focus','забег'])
+ if(g.dew)rows.push(['dew','1'])
+ if(g.beaconUntil>g.run)rows.push(['beacon',Math.ceil(g.beaconUntil-g.run)+'с'])
+ const clock=clockInfo(g),compass=compassInfo(g)
+ if(clock!==null)rows.push(['clock',Math.ceil(g.clockUntil-g.run)+'с'])
+ if(g.forkCues>0&&g.forkUntil>g.run)rows.push(['fork',state.sound?g.forkCues+'·'+Math.ceil(g.forkUntil-g.run)+'с':'без зв.'])
+ if(compass)rows.push(['compass',Math.ceil(g.compassUntil-g.run)+'с'])
+ if(g.skill==='mycelium'&&!g.myceliumUsed)rows.push(['mycelium','1'])
+ if(g.skill==='collector')rows.push(['collector',(g.preciseStreak||0)+'/3'])
+ if(g.skill==='trail')rows.push(['trail','∞'])
+ return rows
+}
+function drawEffects(g,cx,cy,q){
+ const effects=activeEffects(g),cols=Math.min(4,effects.length)
+ effects.forEach(([id,count],i)=>{
+  const row=Math.floor(i/4),index=i%4,n=Math.min(cols,effects.length-row*4)
+  place(cx+(index-(n-1)/2)*62*q,cy+row*28*q,q)
+  box(-29,-12,58,24,9,'#10233be8',1.5,'#82c9bd')
+  place(-15,0,.5);icon(id);back()
+  label(count,9,1,11,white,2,ink,34)
+  back()
+ })
+}
 function icon(name){
  if(name==='sound'){
   paint('M-15 -6L-8 -6L1 -14L1 14L-8 6L-15 6Z',white,2)
   paint(state.sound?'M6 -6Q12 0 6 6M11 -11Q21 0 11 11':'M6 -6L16 6M6 6L16 -6',null,3.3,white)
+ }else if(name==='shield'||name==='mycelium'){
+  paint('M-13 -11L0 -15L13 -11V0Q11 10 0 16Q-11 10 -13 0Z',name==='shield'?'#76c9ff':'#dfb2ff',2.2)
+  paint(name==='shield'?'M-6 1L-1 6L7 -4':'M-7 5L0 -7L7 5M0 -7V8',null,2.8,'#373160')
+ }else if(name==='magnet'){
+  paint('M-11 -11V3Q-11 13 0 13Q11 13 11 3V-11',null,7,'#fa7d73')
+  line(-11,-11,-11,-4,white,7);line(11,-11,11,-4,white,7)
+ }else if(name==='focus'||name==='precision'){
+  oval(0,0,13,13,null,3,'#fff389');oval(0,0,6,6,null,2,'#faae64')
+  line(-16,0,-10,0,white,2);line(10,0,16,0,white,2);line(0,-16,0,-10,white,2);line(0,10,0,16,white,2)
+ }else if(name==='dew'){
+  paint('M0 -15C-9 -4 -13 1 -11 7Q-6 18 5 14Q15 10 11 1Z','#57e5d5',2.4)
+  line(-5,5,5,5,white,2.5);line(0,0,0,10,white,2.5)
+ }else if(name==='beacon'){
+  box(-10,-8,20,20,4,'#ffb456',2.4);box(-6,-12,12,4,2,'#efdb8b',2)
+  star(0,2,8,'#fffbd0');line(-16,0,-13,0,white,2);line(13,0,16,0,white,2)
+ }else if(name==='clock'){
+  paint('M-10 -13H10Q10 -6 3 0Q10 6 10 13H-10Q-10 6 -3 0Q-10 -6 -10 -13Z','#83e6e9',2.4)
+  paint('M-6 -8H6L0 -2Z M-6 9L0 3L6 9Z','#fff2a9')
+ }else if(name==='fork'){
+  paint('M-8 -14V-4Q-8 5 0 5Q8 5 8 -4V-14M0 5V14',null,4,'#dcabff')
+  line(11,-9,16,-12,white,2);line(12,-4,17,-4,white,2)
+ }else if(name==='compass'){
+  oval(0,0,13,13,'#497b8c',2.4);oval(0,0,10,10,null,1.2,'#b8f5ed')
+  paint('M7 -9L2 3L-7 9L-2 -3Z','#ffbd65',1.2);oval(0,0,2,2,white)
+ }else if(name==='trail'){
+  for(const [x,y,r] of [[-9,7,4],[0,-1,5],[9,-8,4]])oval(x,y,r,r,'#e7d8ff',1)
+ }else if(name==='collector'||name==='purse'){
+  paint('M-11 11Q-14 3 -8 -3L-4 -6L-8 -12H8L4 -6L8 -3Q14 3 11 11Q0 16 -11 11Z','#dfa04f',2.4)
+  star(0,5,7,'#fff282')
  }else if(name==='pause'){
   box(-10,-12,7,24,2,white);box(3,-12,7,24,2,white)
  }else if(name==='cup'){
@@ -247,7 +335,11 @@ function balance(){
  place(x,y,s);box(-9,-16,88,32,14,'#102737ca',2.5,ink);coin(4,0,19,-.12)
  label(state.coins,50,1,20,white,0,ink,48);back()
 }
-function sound(){state.sound=!state.sound;save();note(740)}
+function sound(){
+ state.sound=!state.sound;save()
+ if(state.sound){unlock();note(740)}
+ else suspendSound()
+}
 function motes(){
  for(let i=0;i<42;i++){
   let x=(i*.618034%1)*W+9*sin(i+now),y=H-((i*129.1+now*(6+i%10))%H),r=U*(1.4+i%4*.6)
@@ -303,11 +395,18 @@ function menu(){
 function start(){
  mode='play';beat=0;nextBeat=0
  let isClassic=state.runMode==='classic',shield=!isClassic&&state.boosters.shield>0,magnet=!isClassic&&state.boosters.magnet>0,focus=!isClassic&&state.boosters.focus>0
+ const dew=!isClassic&&state.boosters.dew>0,beacon=!isClassic&&state.boosters.beacon>0
+ const clock=!isClassic&&state.boosters.clock>0,fork=!isClassic&&state.boosters.fork>0,compass=!isClassic&&state.boosters.compass>0
+ if(clock)state.boosters.clock--
+ if(fork)state.boosters.fork--
+ if(compass)state.boosters.compass--
+ if(dew)state.boosters.dew--
+ if(beacon)state.boosters.beacon--
  if(shield)state.boosters.shield--
  if(magnet)state.boosters.magnet--
  if(focus)state.boosters.focus--
- game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,kills:0,recordBroken:false,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus}
- if(shield||magnet||focus)save()
+ game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,enemy:null,enemyHP:0,enemyTier:0,enemyVariant:[0,0,0,0],encounter:0,safeSinceDecoy:0,manualStrike:false,decoyFault:false,kills:0,recordBroken:false,phase:'fly',heroAge:0,manualImpact:false,sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus,dew,beaconUntil:beacon?20:0,clockUntil:clock?25:0,forkUntil:fork?30:0,forkCues:fork?5:0,forkSent:false,compassUntil:compass?35:0}
+ if(shield||magnet||focus||dew||beacon||clock||fork||compass)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
 function enemyVelocity(kills,seconds){
@@ -317,34 +416,73 @@ function enemyVelocity(kills,seconds){
  const timeGain=14*Math.pow(Math.min(elapsed,180)/180,1.75)+2*(1-Math.exp(-Math.max(0,elapsed-180)/60))
  return 2.625+timeGain+killCap*(1-Math.exp(-kills*1.42/killCap))
 }
+const enemyTiers=[
+ {score:0,hp:1,variants:[{shape:'scout',name:'Гном-разведчик',color:'#73e4a1'}]},
+ {score:350,hp:2,variants:[{shape:'miner',name:'Камнеруб',color:'#a0d9ec'},{shape:'watch',name:'Железный дозорный',color:'#ffcf86'}]},
+ {score:1000,hp:5,variants:[{shape:'moss',name:'Моховой великан',color:'#c1ed70'},{shape:'ember',name:'Угольный комендант',color:'#ffa077'}]},
+ {score:2200,hp:10,variants:[{shape:'crown',name:'Стеклянный король',color:'#c5b7ff'},{shape:'moon',name:'Лунный маршал',color:'#9feafa'}]}
+]
+const decoyRules={score:750,minRealEncounters:7,shape:'decoy',name:'Ложный проводник',color:'#ffe38c'}
+function takeEnemy(g){
+ const next=enemyTiers[g.enemyTier+1],levelUp=Boolean(next&&g.score>=next.score)
+ if(levelUp)g.enemyTier++
+ const number=g.encounter++,cadence=number%4
+ const tier=levelUp||cadence===0?g.enemyTier:cadence===2?Math.max(0,g.enemyTier-1):0
+ if(tier===0&&!levelUp&&g.score>=decoyRules.score&&g.safeSinceDecoy>=decoyRules.minRealEncounters){
+  g.enemy={...decoyRules,tier:0,hp:0,decoy:true};g.enemyHP=1;g.safeSinceDecoy=0
+  return
+ }
+ g.safeSinceDecoy++
+ const type=enemyTiers[tier],card=type.variants[g.enemyVariant[tier]++%type.variants.length]
+ g.enemy={...card,hp:type.hp,tier}
+ g.enemyHP=type.hp
+ // Full bosses alone use the existing boss counter and defeat/reward path.
+ g.boss=tier===3?type.hp:0
+}
 function wave(){
  let g=game
- if(g.hits%12===9&&!g.boss)g.boss=3
- g.phase='fly';g.t=0;g.p=0
+ if(!g.boss&&g.enemyHP<=0)takeEnemy(g)
+ g.phase='fly';g.t=0;g.p=0;g.manualStrike=false;g.manualImpact=false
  g.speed=3.2;g.velocity=enemyVelocity(g.kills,g.run);g.sec=g.speed/g.velocity
  g.dir=g.hits<3?1:Math.random()<.42?-1:1
- g.dist=g.speed;g.offset=0
+ g.dist=g.speed;g.offset=0;g.forkSent=false
 }
 function slam(){
  let g=game
  if(g.phase!=='fly')return
- g.phase='drop';g.from=flight(g);g.t=0;g.train=false
+ g.phase='drop';g.from=flight(g);g.t=0;g.train=false;g.manualStrike=true
  note(620,.105,'triangle',.128,0,105)
 }
-function flight(g){return 1-(1-Math.min(1,g.t/(g.sec*.77)))**2+.039*sin(g.t*7)}
-function impact(){
+const HERO_ASCENT=.5,HERO_DESCENT=3
+function flight(g){
+ const age=g.heroAge%(HERO_ASCENT+HERO_DESCENT)
+ return age<HERO_ASCENT?1-(1-age/HERO_ASCENT)**2:1-((age-HERO_ASCENT)/HERO_DESCENT)**2
+}
+function impact(manual=true){
  let g=game
  const questStageBefore=state.questStage
  g.summerHatFound=false
  g.phase='hit';g.t=0;g.pop=.63;state.tutorialDone=true
- g.ok=abs(g.dist)<=1.05
+ g.manualImpact=manual
+ if(manual)g.heroAge=0
+ g.ok=manual&&abs(g.dist)<=1.05
+ if(g.enemy?.decoy){
+  // Aimed taps alone are fatal; a missed tap or no tap is safe.
+  if(manual&&g.manualStrike&&g.ok){
+   g.decoyFault=true;g.hp=0;mode='over';note(135,.35,'triangle',.12)
+  }else{
+   g.enemyHP=0;wave()
+  }
+  return
+ }
  const perf=abs(g.dist)<perfectRadius()
- const defeated=!g.boss||g.boss===1
+ const defeated=(g.boss||g.enemyHP||1)===1
  g.shake=g.ok?perf?9:5:7
  if(g.ok){
   g.hits++;state.hits++;g.chain++;g.best=Math.max(g.chain,g.best);state.chain=Math.max(g.best,state.chain)
   if(g.chain===10&&discover('pager-x10'))g.pagerFound=true
   let king=g.boss===1
+  if(g.enemyHP>0)g.enemyHP--
   if(g.boss){
    g.boss--
    if(king){
@@ -376,6 +514,7 @@ function impact(){
   g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts+(leveled?'  Уровень '+state.level+'!':'')+(newRecord?' · РЕКОРД!':'')+(g.questInvite?' · Новый квест!':'')+(g.questBossFound?' · Телевизор ждёт ремонта':'')+(g.summerHatFound?' · Шляпка найдена!':'')
   note(130,.18,'sine',.25,0,42);let key=440*2**(Math.min(12,g.chain)/12)
   note(key,.16,'triangle',.18,.03);if(perf||king)note(key*1.5,.25,'sine',.09,.12)
+  if(g.dew&&perf&&g.hp<3&&!king&&!g.boss){g.dew=false;g.hp++;g.text+=' · Живая роса';note(523,.15)}
   if(king){note(1046,.25,'triangle',.18,.25);g.hp=Math.min(3,g.hp+1)}
   native('impact',perf?'heavy':'light')
  }else{
@@ -392,15 +531,19 @@ function impact(){
  }
  save()
 }
-function advance(dt){
- let g=game;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt);g.signalTime=Math.max(0,g.signalTime-dt)
+function advance(dt,heroDt=dt){
+ let g=game;g.heroAge+=heroDt;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt);g.signalTime=Math.max(0,g.signalTime-dt)
  g.sparks=g.sparks.filter(p=>{p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=615*dt;p.age+=dt;return p.age<.57})
  if(g.phase==='hit')g.dist-=g.velocity*dt
  if(g.phase==='fly'){
-    g.dist-=g.velocity*dt
-    if(g.dist< -1.32){g.from=flight(g);g.t=0;g.phase='drop'}
+    const previousDist=g.dist;g.dist-=g.velocity*dt
+    if(g.forkCues>0)playForkCue(g,previousDist)
+    if(g.dist< -1.32){
+     if(g.enemy?.decoy){g.enemyHP=0;wave();return}
+     g.manualStrike=false;g.t=0;g.phase='drop'
+    }
  }else if(g.phase==='drop'){
-    g.dist-=g.velocity*Math.min(dt,Math.max(0,.115-(g.t-dt)));if(g.t>=.115)impact()
+    g.dist-=g.velocity*Math.min(dt,Math.max(0,.115-(g.t-dt)));if(g.t>=.115)impact(g.manualStrike)
  }else if(g.t>(g.ok?.185:.47)){
    if(g.hp<=0){mode='over';note(175,.43,'triangle',.13);note(110,.6,'triangle',.13,.22)}
    else wave()
@@ -413,13 +556,15 @@ function heart(x,y,s,on){
 }
 function gameFrame(){
  let g=game,x=W/2,u=Math.min(W/386,(B-T)/625),y=H*.78-15*u,
-     scale=(g.boss? .79:.58)*u,r=scale*71,hat=y-193*scale,
-     ready=abs(g.dist-(g.phase==='fly'?g.velocity*.115:0))<=1.05,perfect=abs(g.dist-(g.phase==='fly'?g.velocity*.115:0))<perfectRadius(),mark=ready?'#abff37':white,
-     h=g.phase==='fly'?flight(g):g.phase==='drop'?g.from*(1-Math.min(1,g.t/.115)**2):0
- let fy=hat-(g.boss?35:0)*scale,hy=fy-(fy-(T+(B-T)*.34))*h,
-    hx=x+r*g.dir*g.dist,hit=g.phase==='hit'
- if(hit&&!g.ok)hy=y
- if(hit&&g.ok)hy+=scale*85*sin(Math.min(1,g.t/.185)*PI)
+     scale=(g.enemy?.tier===2?.68:g.boss||g.enemy?.tier===3?.79:.58)*u,r=scale*71,hat=y-193*scale,
+     ready=!g.enemy?.decoy&&abs(g.dist-(g.phase==='fly'?g.velocity*.115:0))<=1.05,perfect=abs(g.dist-(g.phase==='fly'?g.velocity*.115:0))<perfectRadius(),mark=ready?'#abff37':white,
+     h=flight(g),heroBase=y-193*.58*u,heroTop=T+(B-T)*.34,
+     strike=g.phase==='drop'&&g.manualStrike,hit=g.phase==='hit',strikeImpact=hit&&g.manualImpact
+ let fy=hat-(g.boss?35:0)*scale,hy=heroBase-(heroBase-heroTop)*h,
+    hx=x+r*g.dir*g.dist
+ if(strike){const from=heroBase-(heroBase-heroTop)*g.from;hy=from+(fy-from)*Math.min(1,g.t/.115)**2}
+ if(strikeImpact&&!g.ok)hy=y
+ if(strikeImpact&&g.ok)hy=fy+scale*85*sin(Math.min(1,g.t/.185)*PI)
  place(sin(now*157)*u*g.shake,cos(now*197)*u*g.shake)
  if(g.boss){ctx.fillStyle='#80026736';ctx.fillRect(0,0,W,H)}
  
@@ -433,14 +578,23 @@ function gameFrame(){
  oval(hx,y,84*scale,10*scale,'#27242572')
  let squish=hit&&g.ok?sin(PI*Math.min(1,g.t/.185)):0
  if(g.dir===-1)place(hx,hat+squish*scale*106,-1,0,1);else place(hx,hat+squish*scale*106)
- tracker(0,0,scale,0,g.run*1.08,!!g.boss||g.hits>0&&g.hits%12===0&&hit&&g.ok,squish,ready)
+ tracker(0,0,scale,0,g.run*1.08,Boolean(g.boss||g.enemy?.tier===3),squish,ready)
+ if(g.enemy&&(g.enemy.tier>0||g.enemy.decoy))enemyCrest(0,0,scale,g.enemy)
  back()
- if(g.phase==='drop'){
+ if(g.enemy?.decoy){
+  const signX=Math.max(L+24*U,Math.min(R-24*U,hx)),signY=hat-33*U
+  place(signX,signY,Math.max(.67,U))
+  paint('M0 -17L19 16H-19Z','#fff2aa',3,'#392516')
+  label('!',0,5,21,'#342318')
+  back()
+ }
+ if(strike){
   place(x,hy,u);paint('M-38 -52L-20 -165L-12 -118L3 -198L23 -107L39 -156L36 -32', '#ffff95cb');back()
  }
  if(g.skill==='trail'&&ready&&!hit)oval(x,fy,12*u,5*u,'#fff9a8',2,white)
+ if(g.beaconUntil>g.run&&ready&&!hit){glow(x,fy-18*u,55*u,'#ffd888bb');oval(x,fy,17*u,7*u,null,3*u,'#ffeb91')}
  if(ready&&!hit)glow(x,hy-45*u,96*u,'#fbff72cf')
- hero(x,hy-46*u,.5*u,hit?.07:sin(g.run*5)*.11,g.run,state.skin,1-squish*.16,hit&&!g.ok?1:0)
+ hero(x,hy-46*u,.5*u,strikeImpact?.07:sin(g.run*5)*.11,g.run,state.skin,1-squish*.16,strikeImpact&&!g.ok?1:0)
  if(g.pop>0)label(g.text,x,T+(B-T)*.21-(.63-g.pop)*40*u,25*u,g.ok?gold:'#ff9d87',6*u,ink,W*.87)
  for(let p of g.sparks){place(x+p.x*u,fy+p.y*u,u);fade(1-p.age/.57);star(0,0,p.size,p.c,p.age*8,1,ink,5,.55);back()}
  back()
@@ -449,24 +603,35 @@ function gameFrame(){
  label(g.score,x,T+37*q,42*q,white,8*q)
  label('Рекорд: '+state[recordKey()],x,T+68*q,15*q,gold,3*q)
  if(g.chain>1)label('КОМБО ×'+g.chain,x,T+93*q,18*q,gold,5*q)
- let buffs=[]
- if(g.shield)buffs.push('ЩИТ')
- if(g.magnetKills)buffs.push('МАГНИТ '+g.magnetKills)
- if(g.focus)buffs.push('ФОКУС')
- if(buffs.length)label(buffs.join(' · '),x,T+118*q,13*q,gold,3*q)
+ drawEffects(g,x,T+118*q,q)
+ const clock=clockInfo(g),nextLocation=compassInfo(g)
+ if(clock!==null||nextLocation){
+  const infoY=T+(activeEffects(g).length>4?172:145)*q
+  if(clock!==null)label('До резкого темпа: '+clock+' с',x,infoY,12*q,'#fff2a9',3*q,ink,W*.86)
+  if(nextLocation)label(nextLocation.name+' · ещё '+nextLocation.points+' оч.',x,infoY+(clock!==null?17*q:0),12*q,'#b8f5ed',3*q,ink,W*.86)
+ }
  roundBtn(R-35*q,T+35*q,'pause',pause,q)
+ if(scenery>0)label(runLocations[scenery].name,x,B-19*U,14*U,white,4*U,ink,(R-L)*.48)
  let bot=H*.78+(B-H*.78)*.51
- if(g.boss){label('БОСС   '+g.boss+' / 3',x,bot-27*U,20*U,'#ffb6cf',4*U)}
+ if(g.enemy?.decoy){
+  label('НЕ БЕЙ · ПРОПУСТИ',x,bot-48*U,22*U,'#fff2aa',5*U,ink,W*.9)
+  label('Удар закончится поражением',x,bot-24*U,14*U,white,3*U,ink,W*.88)
+ }else if(g.enemy&&g.enemy.tier>0){
+  const name=(g.enemy.tier===3?'БОСС · ':g.enemy.tier===2?'МИНИ-БОСС · ':'')+g.enemy.name
+  label(name,x,bot-50*U,16*U,g.enemy.color,4*U,ink,W*.88)
+  label('HP '+g.enemyHP+' / '+g.enemy.hp,x,bot-27*U,18*U,white,4*U)
+ }
  if(g.signalTime>0){
   let pulse=.78+.22*sin(now*24)
   place(L+44*U,T+130*U,pulse);star(0,0,13,gold,now*1.8,2,ink,4,.45);back()
   label('СИГНАЛ',L+92*U,T+130*U,13*U,gold,3*U,ink,92*U)
  }
- let txt=hit?(g.ok?'Ещё!':'Попробуй снова'):ready?(perfect?'БЕЙ!':'ЖМИ!'):!state.tutorialDone?'Жми, когда шляпа под тобой':''
+ let txt=g.enemy?.decoy?'':hit?(g.ok?'Ещё!':'Попробуй снова'):ready?(perfect?'БЕЙ!':'ЖМИ!'):!state.tutorialDone?'Жми, когда шляпа под тобой':''
  let w=(ready&&!hit?171:333)*U
  if(txt){box(x-w/2,bot-21*U,w,44*U,21*U,ready&&!hit?'#ccfc4f':'#101b36dc',3*U,ink)
  label(txt,x,bot+2*U,(ready&&!hit?27:18)*U,ready&&!hit?ink:white,0,ink,w-16*U)}
- if(g.hits>=3&&!g.boss)label('До босса  '+(9-g.hits%12),x,bot+44*U,16*U,white,4*U)
+ const next=enemyTiers[g.enemyTier+1]
+ if(next&&g.hits>=3&&!g.boss)label('Новый противник с '+next.score+' очков',x,bot+44*U,13*U,white,4*U)
 }
 function pause(){if(mode==='play')mode='pause'}
 function home(){mode='menu';game=null}
@@ -497,9 +662,10 @@ function panel(){
   tag('Комбо ×'+game.best+'     Монеты +'+game.coins,-10,19)
   tag('Опыт +'+game.xp+' XP',22,19,gold)
   const eventLines=[]
+  if(game.decoyFault)eventLines.push('Ложного проводника нужно пропустить.')
   if(game.pagerFound)eventLines.push('Пейджер: сигнал пойман. Черепаха уже спит.')
   if(game.questInvite)eventLines.push('В лесу снова слышен сигнал. Найди источник точными ударами.')
-  eventLines.forEach((line,i)=>tag(line,40+i*14,12,gold,310))
+  eventLines.slice(0,2).forEach((line,i)=>tag(line,40+i*14,12,gold,310))
   btn(eventLines.length?103:69,'ЕЩЁ РАЗ',start,true)
   btn(eventLines.length?160:153,copied||'Поделиться',share,false,214)
   tag('В меню',211,19);area(x,y+s*211,166*s,44*s,home)
@@ -532,7 +698,7 @@ function panel(){
    area(tx,ty,98*s,52*s,()=>{shopTab=key;shopIndex=0})
   })
   if(shopTab==='hats'){
-   let [n,price]=caps[viewSkin],owned=state.owned.includes(viewSkin),special=viewSkin>=summerHatSkin
+   let [n,price]=caps[viewSkin],owned=state.owned.includes(viewSkin),special=isCollectibleHat(viewSkin)
    hero(x,y-10*s+sin(now*3)*5*s,.52*s,.08,now,viewSkin)
    roundBtn(x-128*s,y-10*s,'‹',()=>viewSkin=(viewSkin+caps.length-1)%caps.length,s)
    roundBtn(x+128*s,y-10*s,'›',()=>viewSkin=(viewSkin+1)%caps.length,s)
@@ -547,7 +713,8 @@ function panel(){
    const item=upgradeCatalog[shopIndex%upgradeCatalog.length],level=state.upgrades[item.id],price=item.prices[level]
    roundBtn(x-128*s,y-75*s,'‹',()=>shopIndex=(shopIndex+upgradeCatalog.length-1)%upgradeCatalog.length,s)
    roundBtn(x+128*s,y-75*s,'›',()=>shopIndex=(shopIndex+1)%upgradeCatalog.length,s)
-   tag(item.name,-75,23,white,210)
+   place(x,y-99*s,.63*s);icon(item.id);back()
+   tag(item.name,-70,23,white,210)
    tag(item.description,-32,17,gold)
    tag(item.id==='precision'?'Бонус точности, но не защиты':'Бонус монет автоматически за каждые 5 врагов',3,14,gold)
    tag('Уровень  '+level+' / '+item.max,43,18)
@@ -558,7 +725,8 @@ function panel(){
    const item=boosterCatalog[shopIndex%boosterCatalog.length]
    roundBtn(x-128*s,y-75*s,'‹',()=>shopIndex=(shopIndex+boosterCatalog.length-1)%boosterCatalog.length,s)
    roundBtn(x+128*s,y-75*s,'›',()=>shopIndex=(shopIndex+1)%boosterCatalog.length,s)
-   tag(item.name,-75,22,white,210)
+   place(x,y-100*s,.72*s);icon(item.id);back()
+   tag(item.name,-70,22,white,210)
    tag(item.description,-31,17,gold)
    tag('В запасе  '+state.boosters[item.id],12,19)
    tag('Автоматически включится в следующем забеге',49,15,gold)
@@ -632,32 +800,53 @@ function replayFrame(){
  back()
  button(x,y+176*s,230,replayAutoClose?'ПРОПУСТИТЬ':'В КОЛЛЕКЦИЮ',finishReplay,false,s)
 }
+let versionBadge
 function render(){
- zones=[];ctx.drawImage(sky,0,0,W,H);motes()
+ if(versionBadge===undefined)versionBadge=document.getElementById('build-version')
+ if(versionBadge){
+  const hide=mode!=='menu'
+  if(versionBadge.hidden!==hide)versionBadge.hidden=hide
+ }
+ zones=[];cacheScenery(shownScenery());ctx.drawImage(sky,0,0,W,H);motes()
  if(mode==='menu')menu()
  else if(mode==='play')gameFrame()
  else if(mode==='replay')replayFrame()
  else panel()
 }
+function screenActive(){return pageActive&&!document.hidden}
+function scheduleFrame(){
+ if(framePending===null&&screenActive())framePending=requestAnimationFrame(frame)
+}
+function sleepScreen(){
+ if(framePending!==null)cancelAnimationFrame(framePending)
+ framePending=null;last=null;pause();suspendSound()
+}
+function resumeScreen(){
+ if(!screenActive())return
+ last=null;scheduleFrame()
+}
 function frame(ms){
- const dt=Math.min(.05,(ms-last)/1000);last=ms;now+=dt
- if(mode==='play'){advance(dt);music()}
+ framePending=null
+ if(!screenActive()){last=null;return}
+ const elapsed=last===null?0:Math.max(0,(ms-last)/1000),dt=Math.min(.05,elapsed);last=ms;now+=dt
+ if(needsResize){resize();needsResize=false}
+ if(mode==='play'){if(dt>0)advance(dt,elapsed<=1?elapsed:0);music()}
  updateReplay(dt)
  if(mode!=='over')copied=''
- render();requestAnimationFrame(frame)
+ render();scheduleFrame()
 }
 function target(x,y){return zones.find(z=>abs(x-z.x)<=z.w/2&&abs(y-z.y)<=z.h/2)}
 canvas.addEventListener('pointerdown',e=>{
- e.preventDefault();if(!e.isPrimary||e.button>0)return
+ e.preventDefault();if(!e.isPrimary||e.button>0||!screenActive())return
  unlock();const z=target(e.clientX,e.clientY)
- if(z){note(554,.09,'triangle');z.act();render()}
+ if(z){note(554,.09,'triangle');z.act();scheduleFrame()}
  else if(mode==='play')slam()
  else if(mode==='replay')finishReplay()
 })
 canvas.addEventListener('pointermove',e=>canvas.style.cursor=mode==='play'||target(e.clientX,e.clientY)?'pointer':'default')
 window.addEventListener('keydown',e=>{
- if(e.repeat)return
- if(e.code==='Escape'||e.code==='KeyP'){if(mode==='pause')mode='play';else if(mode==='play')pause();else if(mode==='replay')finishReplay();else home()}
+ if(e.repeat||!screenActive())return
+ if(e.code==='Escape'||e.code==='KeyP'){if(mode==='pause'){unlock();mode='play'}else if(mode==='play')pause();else if(mode==='replay')finishReplay();else home()}
  if((e.code==='Space'||e.code==='Enter')&&['menu','over','play','pause','replay'].includes(mode)){
   e.preventDefault();unlock()
   if(mode==='play')slam()
@@ -666,7 +855,8 @@ window.addEventListener('keydown',e=>{
   else start()
  }
 })
-window.addEventListener('resize',resize)
-window.addEventListener('pagehide',pause)
-document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();audio?.suspend().catch(()=>{})}})
-resize();requestAnimationFrame(frame)
+window.addEventListener('resize',()=>{needsResize=true;scheduleFrame()})
+window.addEventListener('pagehide',()=>{pageActive=false;sleepScreen()})
+window.addEventListener('pageshow',()=>{pageActive=true;resumeScreen()})
+document.addEventListener('visibilitychange',()=>{if(screenActive())resumeScreen();else sleepScreen()})
+scheduleFrame()

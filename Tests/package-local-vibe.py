@@ -31,8 +31,7 @@ for name in ('art.js', 'forest.js', 'game.js'):
     html = html.replace(needle, f'<script>\n{source}\n</script>')
 html, count = re.subn(r'<script>\s*if \("serviceWorker" in navigator[\s\S]*?</script>', '', html)
 assert count == 1
-badge = f'''<span id="build-version" style="position:fixed;z-index:20;right:12px;bottom:max(8px,env(safe-area-inset-bottom));padding:2px 6px;border-radius:6px;background:#102137;color:#fff;font:12px system-ui;pointer-events:none">v{version}</span>
-<script>(()=>{{const badge=document.getElementById('build-version');function showVersion(){{badge.hidden=mode!=='menu';requestAnimationFrame(showVersion)}}showVersion()}})()</script>'''
+badge = f'''<span id="build-version" style="position:fixed;z-index:20;right:12px;bottom:max(8px,env(safe-area-inset-bottom));padding:2px 6px;border-radius:6px;background:#102137;color:#fff;font:12px system-ui;pointer-events:none">v{version}</span>'''
 html = html.replace('</body>', badge + '</body>')
 assert 'serviceWorker' not in html and 'id="build-version"' in html
 readme = f'ГРИБОБАС {version}\nРаспакуйте ZIP и импортируйте index.html в существующий проект Local Vibe, если он позволяет заменить файл. Не удаляйте прежний проект с сохранениями; если приложение создало новый проект с отдельным хранилищем, перенос прогресса надо проверять отдельно. В главном меню должна быть метка v{version}.\n'

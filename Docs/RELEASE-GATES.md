@@ -25,3 +25,9 @@
 ## 1.0 — нативная iOS, TestFlight
 - Собрать Xcode-схему, проверить подпись и Bundle ID с владельцем, собрать архив, использовать аккаунт/команду владельца. Отдельно убедиться, что тестируется нативная сборка, а не браузерный ZIP.
 - Подготовить TestFlight и материалы публикации. Подписывать, приглашать внешних тестеров и отправлять в App Store только в согласованном объёме. Нет аккаунта или прав — явно указать, не обещать публикацию.
+
+### Официальные инструкции Apple для этапов 0.8–1.0
+
+- [Размеры и форматы кадров App Store Connect](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
+- [Подготовка сборки архива к распространению](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases/).
+- [Внешнее тестирование TestFlight](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/) и [описание приватности приложения](https://developer.apple.com/app-store/app-privacy-details/).
