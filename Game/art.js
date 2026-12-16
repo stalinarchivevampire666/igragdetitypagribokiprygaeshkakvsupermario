@@ -1,0 +1,160 @@
+/* Original vector art for Tipa Gribok. Coordinates are local to each actor. */
+let ctx
+const ink='#20152f', white='#fffce7', gold='#ffcf32', PI=Math.PI, sin=Math.sin,cos=Math.cos,abs=Math.abs,
+    clamp=(n,l,h)=>Math.max(l,Math.min(h,n)), mix=(a,b,t)=>a+(b-a)*t
+const paths=new Map()
+function path(d){
+  if(typeof d!=='string') return d
+  let p=paths.get(d)
+  if(!p){p=new Path2D(d);if(paths.size<900)paths.set(d,p)}
+  return p
+}
+function place(x=0,y=0,s=1,a=0,sy=s){ctx.save();ctx.translate(x,y);if(a)ctx.rotate(a);ctx.scale(s,sy)}
+function back(){ctx.restore()}
+function paint(d,c,l=0,b=ink){
+  const p=path(d)
+  if(c){ctx.fillStyle=c;ctx.fill(p)}
+  if(l){ctx.lineWidth=l;ctx.strokeStyle=b;ctx.stroke(p)}
+  return p
+}
+function oval(x,y,w,h,c,l=0,b=ink,r=0){let p=new Path2D();p.ellipse(x,y,w,h,r,0,PI*2);return paint(p,c,l,b)}
+function line(x,y,x2,y2,c,l){let p=new Path2D();p.moveTo(x,y);p.lineTo(x2,y2);paint(p,null,l,c)}
+function box(x,y,w,h,r,c,l=0,b=ink){
+  let p=new Path2D();r=Math.max(0,Math.min(r,w/2,h/2))
+  p.moveTo(x+r,y);p.arcTo(x+w,y,x+w,y+h,r);p.arcTo(x+w,y+h,x,y+h,r)
+  p.arcTo(x,y+h,x,y,r);p.arcTo(x,y,x+w,y,r);p.closePath()
+  return paint(p,c,l,b)
+}
+function grad(y,ye,...cs){let g=ctx.createLinearGradient(0,y,0,ye);cs.forEach((c,i)=>g.addColorStop(i/(cs.length-1),c));return g}
+function glow(x,y,r,c){let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,c.slice(0,7)+'00');oval(x,y,r,r,g)}
+function fade(a){ctx.globalAlpha*=clamp(a,0,1)}
+function star(x,y,r,c='#fffbc0',a=0,l=0,b=ink,n=4,f=.34){
+  let p=new Path2D()
+  for(let i=0;i<n*2;i++){let t=PI*i/n+a,k=i%2?r*f:r;p.lineTo(x+k*sin(t),y-k*cos(t))}
+  p.closePath();paint(p,c,l,b)
+}
+function coin(x,y,r,a=0){
+  place(x,y,r/30,a)
+  oval(0,0,26,30,'#f38717',3.3);oval(-3,-1,24,28,grad(-30,20,'#fff78b','#ffca21'),2.5,'#713024')
+  oval(-3,-1,18,22,'#ffb300',2.4,'#e1770f')
+  star(-3,0,16,'#da6717',.1,0,ink,5,.55);star(-3,-2.5,16,'#ffed68',.1,0,ink,5,.55)
+  paint('M-22 -13Q-18 -26 -4 -26Q-11 -24 -22 -13','#fff')
+  star(11,-22,8,white);back()
+}
+const caps=[
+ ['Мухомор',0,'#ff5936','#fa2326','#a8072d','#ffe139','#ed760e'],
+ ['Черника',25,'#88a4ff','#6452ff','#36169d','#66fddb','#09b3a8'],
+ ['Лайм',50,'#c7fc37','#51c728','#0f6c43','#ff9874','#ff4039'],
+ ['Жвачка',90,'#ff9fc4','#ff3f98','#ac176d','#87ffff','#3e93fa'],
+ ['Затмение',145,'#69659c','#302952','#130d2e','#ffc74c','#ff5133'],
+ ['Самородок',240,'#fff753','#ffb416','#ef5216','#faf1ff','#ad82ff']
+]
+function boot(x,y,a,s=1){
+  place(x,y,s,a)
+  paint('M-14 -14Q1 -22 13 -12L14 0C39 0 42 27 22 30L-11 30Q-20 27 -17 13Z','#362039',5)
+  paint('M-14 19Q7 24 31 16L30 24Q23 31 -12 28Z','#9b4c42',3)
+  oval(19,8,7,3,'#875569',0,ink,-.22);back()
+}
+function hand(x,y,s,a){
+  place(x,y,s,a)
+  paint('M-16 7Q-19 -5 -11 -11Q-9 -24 3 -20Q9 -23 15 -16Q24 -14 22 -2Q29 8 12 16Q-9 24 -16 7Z','#36203d',4)
+  paint('M-15 0Q-12 -13 -3 -12Q4 -9 2 -4L-4 0M9 -19L11 -14M18 -14L18 -9',null,3)
+  oval(1,-15,6,2.7,'#78506c',0,ink,-.23);back()
+}
+// Hero has articulated limbs, a wind-driven scarf and a springy cap.
+function hero(x,y,s,a,t,skin=0,squash=1,face=0){
+  const [, ,light,red,shade,cloth,fold]=caps[skin], w=sin(t*9)*5
+  place(x,y,s,a,s*squash)
+  place(-29,13,1,-.09+w*.012)
+  paint('M8 28Q-43 50 -100 25L-73 20L-96 2Q-53 24 0 3Z',fold,5)
+  paint('M11 24C-37 47 -64 0 -115 15L-97 -2L-119 -20C-65 -32 -54 8 10 5Z',cloth,5)
+  paint('M-103 -15 Q-80 -21 -57 -5L-93 -9Z','#fff7a4');paint('M-50 8Q-12 22 0 11L-6 28Z',fold)
+  back()
+  place(-26,44,1,.65+w*.022)
+  line(0,0,-12,28,ink,17);place(-13,25,-.83,.24,.83);boot(0,0,0);back();back()
+  line(15,49,39,68,ink,18);boot(42,63,-.43+w*.01,1.02)
+  line(-30,26,-67,12,ink,18);hand(-70,9,-1.04,-.35+w*.03)
+  line(35,25,67,-5,ink,18);hand(70,-7,1.04,.28-w*.03)
+  paint('M-32 16Q-49 61 -6 65Q39 70 36 31L24 0Z',grad(25,70,'#ffe9a9','#ee9954'),5)
+  paint('M-39 16Q3 31 41 13Q48 23 38 32Q8 51 -37 32Q-50 26 -39 16Z',cloth,4.7)
+  paint('M0 37Q25 37 39 23Q34 34 16 37',fold)
+  paint('M-59 -47Q-71 21 -20 27Q32 37 48 10Q58 -13 45 -48Z',grad(-35,24,'#ed9848','#ffe6ab','#fff5cd'),5)
+  oval(-34,4,11,5,'#ff9870');oval(37,3,7,4,'#ff9870')
+  if(face===1){
+    paint('M-29 -14L-13 -6L-27 0 M30 -15L18 -8L33 -1',null,5.3)
+    oval(4,10,7,9,ink)
+  }else{
+    oval(-18,-11,7,14,ink,0,ink,-.24);oval(26,-12,6,13,ink,0,ink,.2)
+    oval(-20,-16,2.7,3.8,'#fff');oval(24,-17,2,3,'#fff')
+    if(face!==2)paint('M-32 -28Q-18 -26 -7 -16M15 -17Q21 -26 37 -30',null,6)
+    paint('M-10 5Q6 10 22 0Q18 20 4 20Q-5 19 -10 5Z',ink,2.8)
+    paint('M-3 15Q6 9 13 14Q6 22 -3 15','#fb5a61')
+    paint('M9 7L15 5L13 11Z',white)
+  }
+  place(-4,-38,1,-.055+w*.003)
+  paint('M-110 1C-117 -29 -82 -111 -18 -116C54 -124 108 -54 111 -11C118 38 63 22 32 9C-9 -4 -44 20 -79 20Q-104 20 -110 1Z','#bc4431',6)
+  paint('M-103 6Q-75 -29 56 -17L103 -3Q116 35 35 7Q-4 -5 -56 15Q-97 27 -103 6Z','#ffba7d',4.7)
+  paint('M-87 11L-64 4M-68 14L-55 5M75 5L92 13M65 9L75 15',null,3.3,'#c26349')
+  let cap='M-109 3C-121 -33 -78 -116 -16 -119C42 -128 106 -72 111 -16Q114 12 87 8C32 -12 -18 -15 -73 6Q-100 16 -109 3Z'
+  place()
+  ctx.clip(paint(cap,grad(-116,8,light,red,red,shade)))
+  paint('M-103 -18Q-84 -4 -63 -13Q-31 -26 27 -29Q88 -32 88 -73L124 -23L116 39L-120 44Z',shade+'88')
+  const spot=skin===4?'#ffe16a':white
+  for(const [x,y,rx,ry,r] of [[-89,-51,12,24,.52],[-41,-91,24,14,-.38],[-38,-40,15,12,-.2],[15,-70,27,25,.1],[60,-100,18,11,.72],[79,-37,17,22,-.43],[49,-25,6,5,.2],[-8,-105,6,5,.1]]){
+    if(skin===4 || skin===5)star(x,y,rx*1.17,spot,r,0,ink,skin===5?5:4,.42)
+    else oval(x,y,rx,ry,spot,0,ink,r)
+  }
+  paint('M-87 -63Q-45 -134 37 -103Q-35 -116 -87 -63','#ffffff99')
+  oval(-59,-79,19,6,'#ffffffaa',0,ink,-.7);oval(-75,-61,5,4,'#ffffffaa')
+  back()
+  paint(cap,null,6);back();back()
+}
+function tracker(x,y,s,a,t,boss=false,hit=0,panic=false){
+  place(x,y,s,a,s*(1-hit*.55))
+  const k=sin(t*12), jacket=boss?'#7746b2':'#167267', rim=boss?'#f1832c':'#5aae59', brim=boss?'#c23947':'#237055'
+  // origin is at the crown, facing left
+  for(let i of [1,-1]){
+    place(8+i*12,140,1,i*k*.85)
+    line(0,-6,0,24,ink,24);line(0,-6,0,24,'#554165',16)
+    place(0,24,-.88,.1,.9);boot(0,0,0);back();back()
+  }
+  place(45,99,1,.35+k*.09)
+  box(-9,-16,42,61,13,'#a24e28',5);box(-13,-17,49,17,6,'#e59236',4)
+  line(-3,14,24,14,'#713429',4);line(-3,26,24,26,'#713429',4);back()
+  line(3,104,-55,110+k*24,ink,28);line(3,104,-55,110+k*24,jacket,19);hand(-59,110+k*24,-.8,-1)
+  paint('M-23 74Q23 61 39 85L47 143Q6 156 -31 139Z',jacket,5)
+  paint('M-30 118Q4 132 45 119L47 135Q9 148 -31 133Z','#703633',4);box(-19,123,20,16,2,gold,3)
+  place(0,0,1,panic?.12:0)
+  paint('M-44 36Q-73 55 -65 86L-73 100L-57 96Q-57 119 -20 127L-26 117Q5 129 39 101L28 101Q74 73 43 23Z',grad(27,128,'#ffba3d','#ec6823','#a13430'),5)
+  paint('M-40 22C-56 34 -61 75 -33 81Q24 93 38 54Q40 14 -40 22Z','#ffb476',4)
+  oval(39,61,13,14,'#ff9663',4);paint('M34 65Q39 51 45 62',null,3)
+  for(const i of [-1,1]){
+    let ex=-19+i*17
+    if(hit>.1)paint(i===1?'M-9 43L6 60M6 43L-9 60':'M-43 43L-29 60M-29 43L-43 60',null,4.5)
+    else{
+      oval(ex,53,16,panic?21:17,white,3.8)
+      oval(ex-(panic?1:6),panic?43:53,5,9,ink)
+    }
+  }
+  if(!panic && hit<.1)paint('M-52 36L-25 46M-13 46L13 33',null,6)
+  paint('M-28 79C-14 72 7 76 9 91Q9 106 -13 101Q-35 92 -28 79Z',ink,3)
+  paint('M-12 97Q-8 84 5 94Q1 102 -12 97','#f87c78')
+  paint('M-22 81L-5 80L-8 87L-24 86Z',white)
+  oval(-32,69,21,12,'#fc7b51',3.8,ink,-.1);oval(-39,65,8,3,'#ffd797')
+  paint('M-56 83L-52 92L-46 90M-38 103L-29 109M17 86L20 79L27 82',null,3,'#b94627')
+  place(0,0,1,.055)
+  paint('M-49 17C-50 -7 -36 -3 -21 -1Q2 1 11 -3Q36 -10 45 27L-49 33Z',rim,5)
+  paint('M-50 11L44 9L47 21L-49 28Z','#71413b',4)
+  paint('M-73 34Q-75 22 -46 19Q11 10 60 17Q76 18 67 31Q59 45 32 38Q7 27 -52 39Q-72 44 -73 34Z',brim,5)
+  paint('M-68 31Q-52 21 6 22Q-42 26 -68 31', '#9fd45c')
+  if(boss){
+    paint('M-39 15L-54 -27L-19 -12L-3 -45L17 -13L45 -33L35 11Z',grad(-37,17,'#ffff94','#ffaf16'),5)
+    star(-3,-5,13,'#ff473b',0,2.5)
+  }else{
+    paint('M27 13Q17 -21 54 -38L52 -20L45 -13L52 -14Q49 5 27 13Z','#ffc332',4)
+    line(24,16,43,-18,ink,3)
+  }
+  back();back()
+  let ax=47+19*cos(t*12),ay=111-27*k
+  line(30,99,ax,ay,ink,30);line(30,99,ax,ay,jacket,20);hand(ax+3,ay,1,-1.1-k*.7);back()
+}
