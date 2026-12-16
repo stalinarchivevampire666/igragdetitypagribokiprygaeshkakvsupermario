@@ -19,6 +19,26 @@ const {chromium}=require('playwright')
    assert.equal(await page.locator('#build-version').innerText(),'v'+(process.env.GRIBOBAS_VERSION||'0.5.0'))
    const photo=async name=>{if(output&&width===390)await page.screenshot({path:path.join(output,'v0.5-'+name+'.png')})}
    await page.keyboard.press('Space')
+   if (process.env.GRIBOBAS_VERSION === '0.6.0') {
+    const pace = await page.evaluate(()=>{
+     start()
+     const initial=2100/game.velocity
+     game.run=36;game.kills=50;wave()
+     const at36=2100/game.velocity
+     game.dist=0;impact();const old=game.dist;advance(.1)
+     const moving=game.dist<old
+     game.run=3600;game.kills=100;wave()
+     return {initial,at36,moving,late:2100/game.velocity}
+    })
+    assert.deepEqual({initial:pace.initial,moving:pace.moving},{initial:800,moving:true})
+    assert.ok(pace.at36>=112&&pace.at36<=127)
+    assert.ok(pace.late>=100&&pace.late<=103)
+    console.log('0.6 actual packaged pacing',width+'x'+height,JSON.stringify(pace))
+    await page.evaluate(()=>{localStorage.removeItem(saveKey);home()})
+    await page.reload()
+    await page.waitForFunction(()=>mode==='menu')
+    await page.keyboard.press('Space')
+   }
    const stateSequence=await page.evaluate(()=>{
     const hit=(boss=0,dist=0)=>{game.boss=boss;game.dist=dist;impact()}
     const seq=[state.questStage]

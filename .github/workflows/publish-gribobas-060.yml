@@ -1,0 +1,68 @@
+name: Publish GRIBOBAS 0.6.0
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-gribobas-060.yml'
+permissions:
+  contents: read
+concurrency:
+  group: gribobas-release-060
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test gameplay, build and launch exact ZIP
+        run: |
+          set -euo pipefail
+          node Tests/game.cjs
+          python3 Tests/package-local-vibe.py --version 0.6.0
+          unzip -q dist/GRIBOBAS-0.6.0-Local-Vibe.zip -d dist/unpacked
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+          GRIBOBAS_VERSION=0.6.0 node Tests/local-vibe-05.cjs dist/unpacked/index.html
+          node Tests/local-vibe-browser.cjs dist/unpacked/index.html
+      - name: Verify the uploaded ZIP before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v0.6.0
+          asset=GRIBOBAS-0.6.0-Local-Vibe.zip
+          zip=dist/$asset
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          entry=GRIBOBAS-0.6.0-Local-Vibe.html
+          unzip -p "$zip" index.html > "dist/$entry"
+          (cd dist && sha256sum "$asset" "$entry" > SHA256SUMS.txt)
+          cat > dist/release-notes.md <<'NOTES'
+          ## Что нового
+          - Гриб падает от верхней точки 3 секунды независимо от врагов. Тап не замедлен: удар через 115 мс.
+          - Сложность гномов растёт в 5 раз быстрее по времени забега; к 36-й секунде окно удара 112–126 мс в измеренных сценариях.
+          - Магнит стоит 14 монет. Базовые выплаты и XP не ускорены.
+          - Только два рекорда сбрасываются при смене версии; остальной прогресс в том же профиле сохраняется.
+          
+          ## Как играть
+          В HTML Local Library импортируй `GRIBOBAS-0.6.0-Local-Vibe.html` из «Файлов». Это тот же `index.html`, что и в полноценном ZIP. Открой импортированный файл, а не предпросмотр прежнего проекта. В меню должна быть метка **v0.6.0**. Не удаляй прежний проект, если нужен остальной прогресс.
+          
+          Сборка проверена офлайн в Chromium на трёх размерах экрана. Импорт в Local Vibe на физическом iPhone не проверялся.
+          NOTES
+          gh release create "$tag" "$zip" "dist/$entry" dist/SHA256SUMS.txt --draft --target "$GITHUB_SHA" --title 'ГРИБОБАС 0.6' --notes-file dist/release-notes.md
+          mkdir -p dist/redownload
+          gh release download "$tag" --pattern "$asset" --pattern "$entry" --dir dist/redownload
+          cmp "dist/$entry" "dist/redownload/$entry"
+          cmp "$zip" "dist/redownload/$asset"
+          unzip -q "dist/redownload/$asset" -d dist/redownload/unpacked
+          GRIBOBAS_VERSION=0.6.0 node Tests/local-vibe-05.cjs dist/redownload/unpacked/index.html
+          node Tests/local-vibe-browser.cjs dist/redownload/unpacked/index.html
+          gh release edit "$tag" --draft=false --latest
+          gh release view "$tag" --json isDraft,isPrerelease,tagName,url
