@@ -16,7 +16,7 @@ const {chromium}=require('playwright')
    await page.goto(input)
    await page.waitForFunction(()=>typeof render==='function')
    await page.evaluate(()=>document.fonts.ready)
-   assert.equal(await page.locator('#build-version').innerText(),'v0.5.0')
+   assert.equal(await page.locator('#build-version').innerText(),'v'+(process.env.GRIBOBAS_VERSION||'0.5.0'))
    const photo=async name=>{if(output&&width===390)await page.screenshot({path:path.join(output,'v0.5-'+name+'.png')})}
    await page.keyboard.press('Space')
    const stateSequence=await page.evaluate(()=>{

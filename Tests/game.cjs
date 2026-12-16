@@ -103,7 +103,7 @@ const migrated = makeContext({
  claimed:[0,1,2,2,'chain','unknown',-1]
 })
 vm.runInNewContext(runnableScript + `
-assert.equal(state.best,125)
+assert.equal(state.best,0)
 assert.equal(state.coins,42)
 assert.equal(state.skin,2)
 assert.equal(state.hits,15)
@@ -400,7 +400,7 @@ async function testOfflineUpgrade(){
  assert.equal(skipped,true)
  await dispatch('activate',{})
  assert.equal(claimed,true)
- assert.deepEqual(await caches.keys(),['gribobas-beta-0.5.0'])
+ assert.deepEqual(await caches.keys(),['gribobas-beta-0.5.1'])
  assert.equal(storage.get('tipa-gribok-1'),savedProgress)
  let offlineResponse
  handlers.fetch({
@@ -432,3 +432,16 @@ state.skill='mycelium';start();game.dist=0;impact();game.dist=2;impact();assert.
 state.boosters.shield=2;state.runMode='classic';start();assert.equal(game.shield,false);assert.equal(state.boosters.shield,2);assert.equal(game.skill,'none');let normal=state.best;game.dist=0;impact();assert.equal(state.classicBest,25);assert.equal(state.best,normal)
 `,feature04.context)
 console.log('OK: beta 0.4 movement, live record, tutorial, skills and classic mode')
+
+const priorRelease = makeContext({recordVersion:'0.5.0',best:420,classicBest:180,coins:99,skin:1,owned:[0,1],sound:false,hits:15,kills:15,bosses:3,xp:420,xpVersion:2,questStage:'done',finds:['pager-x10']})
+vm.runInNewContext(runnableScript+`
+assert.equal(state.best,0);assert.equal(state.classicBest,0);assert.equal(state.recordVersion,'0.5.1')
+assert.equal(state.coins,99);assert.equal(state.xp,420);assert.equal(state.skin,1);assert.ok(state.owned.includes(1));assert.equal(state.questStage,'done');assert.ok(state.finds.includes('pager-x10'));assert.equal(state.tutorialDone,true)
+start();game.dist=0;impact();assert.ok(state.best>0)
+state.runMode='classic';start();game.dist=0;impact();assert.ok(state.classicBest>0)
+`,priorRelease.context)
+const restored = makeContext(priorRelease.values.get('tipa-gribok-1'))
+vm.runInNewContext(runnableScript+`
+assert.ok(state.best>0);assert.ok(state.classicBest>0);assert.equal(state.recordVersion,'0.5.1')
+`,restored.context)
+console.log('OK: both records reset on version change but survive reloads of the same version')
