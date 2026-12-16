@@ -473,10 +473,12 @@ assert.equal(activeEffects(game).length,0)
 for(const id of ['clock','fork','compass'])assert.equal(state.boosters[id],1)
 state.runMode='normal';start()
 for(const id of ['clock','fork','compass'])assert.equal(state.boosters[id],0)
-assert.equal(clockInfo(game),36);assert.equal(compassInfo(game).points,250)
-game.score=249;assert.equal(compassInfo(game).points,1)
-game.score=250;assert.equal(compassInfo(game).points,500)
-game.score=1500;assert.equal(compassInfo(game),null)
+assert.equal(clockInfo(game),72);assert.equal(compassInfo(game).seconds,60)
+game.score=99999;assert.equal(compassInfo(game).seconds,60)
+game.activeRun=59;assert.equal(compassInfo(game).seconds,1)
+game.activeRun=60;assert.equal(compassInfo(game).seconds,60)
+game.activeRun=180;assert.equal(compassInfo(game),null)
+game.activeRun=0
 game.score=0
 const edge=game.velocity*.245;game.dist=edge
 assert.equal(playForkCue(game,edge+1),false);assert.equal(game.forkCues,5)
@@ -509,17 +511,17 @@ const startupBalance=makeContext({sound:false,coins:13})
 vm.runInNewContext(runnableScript+`
 const windowMs=(kills,seconds)=>2100/enemyVelocity(kills,seconds)
 assert.equal(windowMs(0,0),800)
-assert.ok(windowMs(1,1)>=665&&windowMs(1,1)<=675)
-assert.ok(windowMs(3,3)>=590&&windowMs(3,3)<=600)
-assert.ok(windowMs(20,12)>=300&&windowMs(20,12)<=320)
-assert.ok(windowMs(20,24)>=175&&windowMs(20,24)<=190)
+assert.ok(windowMs(1,2)>=665&&windowMs(1,2)<=675)
+assert.ok(windowMs(3,6)>=590&&windowMs(3,6)<=600)
+assert.ok(windowMs(20,24)>=300&&windowMs(20,24)<=320)
+assert.ok(windowMs(20,48)>=175&&windowMs(20,48)<=190)
 const formerVelocity=(kills,t)=>{const a=Math.min(1,t/60),cap=.48+1.62*a*a*(3-2*a);return 2.625+14*(Math.min(t,180)/180)**1.75+2*(1-Math.exp(-Math.max(0,t-180)/60))+cap*(1-Math.exp(-kills*1.42/cap))}
-for(const elapsed of [0,1,3,6,12,24,36,60,180,3600]){
+for(const elapsed of [0,1,3,6,12,24,36,60,72,180,3600]){
  for(const kills of [0,1,3,10,20,50,100]){
   const ms=windowMs(kills,elapsed)
-  assert.ok(Math.abs(ms-2100/formerVelocity(kills,elapsed*5))<.0001)
+  assert.ok(Math.abs(ms-2100/formerVelocity(kills,elapsed*2.5))<.0001)
   assert.ok(ms>=100)
-  if(elapsed===36)assert.ok(ms>=112&&ms<=127)
+  if(elapsed===72)assert.ok(ms>=112&&ms<=127)
  }
 }
 for(const age of [0,15,30,60])for(let k=0;k<9;k++)assert.ok(enemyVelocity(k+1,age)>enemyVelocity(k,age))
@@ -541,7 +543,7 @@ game.boss=1;game.dist=1;impact()
 assert.equal(game.magnetKills,0)
 assert.equal(state.coins,16) // 8 underlying coins, 8 extra: ordinary play does not profit.
 `,ordinaryMagnet.context)
-console.log('OK: 0.6 five-times difficulty clock, 36s window, floor and magnet payback')
+console.log('OK: 0.6 half-rate mob clock, 72s window, floor and magnet payback')
 
 const roster=makeContext({sound:false})
 vm.runInNewContext(runnableScript+`
@@ -668,3 +670,19 @@ advance(.56)
 assert.equal(game.sparks,buffer);assert.equal(buffer.length,0)
 `,particleCompaction.context)
 console.log('OK: impact particles keep reusable buffer, expiry, draw order and trajectory')
+
+const pacingHud=makeContext({sound:false})
+vm.runInNewContext(runnableScript+`
+start();game.activeRun=30;game.score=175
+assert.equal(unlockMeters(game)[0].value,.5);assert.equal(unlockMeters(game)[1].value,.5)
+game.activeRun=180;game.enemyTier=3;assert.deepEqual(Array.from(unlockMeters(game),m=>m.value),[1,1])
+assert.equal(dangerFlash(0,true),1);assert.equal(dangerFlash(.3125,true),1)
+assert.ok(dangerFlash(0,false)>.9&&dangerFlash(.3125,false)<.25)
+assert.equal(enemyDanger({enemy:{decoy:true}}),true);assert.equal(enemyDanger({enemy:{tier:3}}),false)
+game.enemy={hp:2,tier:1};game.enemyHP=2;game.boss=0
+let soundCalls=0;note=()=>{soundCalls++};state.sound=true
+game.dist=0;impact(true);assert.equal(soundCalls,3);assert.equal(game.coinPopCash,0)
+soundCalls=0;game.dist=0;impact(true);assert.equal(soundCalls,5);assert.equal(game.coinPopCash,1)
+soundCalls=0;state.sound=false;showCoinReward(game,2);assert.equal(soundCalls,0);assert.equal(game.coinPopCash,2)
+`,pacingHud.context)
+console.log('OK: time/score progression HUD, hazard classification and credited coin feedback')

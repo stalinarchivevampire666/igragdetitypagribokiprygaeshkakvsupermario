@@ -108,15 +108,15 @@ function logo(x,y,s){
  back()
 }
 
-// A run's score selects scenery only. These boundaries are shared by both modes.
+// Active run time selects scenery only. These boundaries are shared by both modes.
 const runLocations=[
- {min:0,name:'Лес'},
- {min:250,name:'Стеклянная топь'},
- {min:750,name:'Станция «Янтарь»'},
- {min:1500,name:'Споровые гроты'}
+ {at:0,name:'Лес'},
+ {at:60,name:'Стеклянная топь'},
+ {at:120,name:'Станция «Янтарь»'},
+ {at:180,name:'Споровые гроты'}
 ]
-function locationForScore(score){
- for(let i=runLocations.length-1;i>0;i--)if(score>=runLocations[i].min)return i
+function locationForTime(seconds){
+ for(let i=runLocations.length-1;i>0;i--)if(seconds>=runLocations[i].at)return i
  return 0
 }
 

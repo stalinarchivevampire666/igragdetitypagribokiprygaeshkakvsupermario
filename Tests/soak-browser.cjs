@@ -51,7 +51,7 @@ await p.evaluate(()=>{
   if(!Number.isFinite(game.dist)||game.hp<0||game.hp>3)throw Error('bad movement or life state');
   if(i%60===0)render();
  }
- return {now:game.run,delta:game.run-before,score:game.score,hits:game.hits,hp:game.hp,location:locationForScore(game.score),normal:state.best,classic:state.classicBest,...qaCounters};
+ return {now:game.run,delta:game.run-before,score:game.score,hits:game.hits,hp:game.hp,location:locationForTime(game.activeRun),normal:state.best,classic:state.classicBest,...qaCounters};
  };
 });
 const checkpoints=[];
