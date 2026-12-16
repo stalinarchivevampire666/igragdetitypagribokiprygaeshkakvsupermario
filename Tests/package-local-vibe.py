@@ -1,4 +1,5 @@
 """Build a standalone ZIP; no competing entry points or service worker."""
+import argparse
 import base64
 import re
 import zipfile
@@ -6,7 +7,11 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 game = root / 'Game'
-version = '0.4.2'
+cli = argparse.ArgumentParser(description=__doc__)
+cli.add_argument('--version', default='0.4.2')
+version = cli.parse_args().version
+if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+    cli.error('version must be numeric major.minor.patch')
 out = root / 'dist' / f'GRIBOBAS-{version}-Local-Vibe.zip'
 out.parent.mkdir(exist_ok=True)
 html = (game / 'index.html').read_text(encoding='utf-8')

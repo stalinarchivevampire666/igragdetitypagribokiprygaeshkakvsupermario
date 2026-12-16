@@ -49,6 +49,10 @@ const caps=[
  ['Затмение',145,'#69659c','#302952','#130d2e','#ffc74c','#ff5133'],
  ['Самородок',240,'#fff753','#ffb416','#ef5216','#faf1ff','#ad82ff']
 ]
+const summerHatSkin=caps.length
+caps.push(['Лето 2006',0,'#e5f4ff','#9be6ef','#5c53bd','#fff1a7','#fa79c3'])
+const waveHatSkin=caps.length
+caps.push(['Пойманная волна',0,'#9bffe4','#4ed2d3','#16647b','#fff49a','#f483b1'])
 function boot(x,y,a,s=1){
   place(x,y,s,a)
   paint('M-14 -14Q1 -22 13 -12L14 0C39 0 42 27 22 30L-11 30Q-20 27 -17 13Z','#362039',5)
@@ -99,10 +103,24 @@ function hero(x,y,s,a,t,skin=0,squash=1,face=0){
   place()
   ctx.clip(paint(cap,grad(-116,8,light,red,red,shade)))
   paint('M-103 -18Q-84 -4 -63 -13Q-31 -26 27 -29Q88 -32 88 -73L124 -23L116 39L-120 44Z',shade+'88')
-  const spot=skin===4?'#ffe16a':white
-  for(const [x,y,rx,ry,r] of [[-89,-51,12,24,.52],[-41,-91,24,14,-.38],[-38,-40,15,12,-.2],[15,-70,27,25,.1],[60,-100,18,11,.72],[79,-37,17,22,-.43],[49,-25,6,5,.2],[-8,-105,6,5,.1]]){
-    if(skin===4 || skin===5)star(x,y,rx*1.17,spot,r,0,ink,skin===5?5:4,.42)
-    else oval(x,y,rx,ry,spot,0,ink,r)
+  if(skin===summerHatSkin){
+    for(const [y,c] of [[-106,'#ff6396'],[-89,'#ffcc54'],[-72,'#79e59a'],[-55,'#66d8ff']])
+      paint(`M-92 ${y+12}Q-30 ${y-25} 79 ${y+5}`,null,8,c)
+    oval(-3,-66,31,31,'#eff7ff',3,'#6354b0')
+    oval(-3,-66,9,9,'#9284d0',2,'#6354b0')
+    paint('M-26 -84Q-7 -101 18 -83',null,4,white)
+    ctx.save();ctx.font='700 18px Game, Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#50418f';ctx.fillText('Лето 2006',-4,-38);ctx.restore()
+  }else if(skin===waveHatSkin){
+    paint('M-105 -43Q-75 -76 -44 -43T18 -43T82 -43',null,12,'#efffff')
+    paint('M-110 -22Q-79 -55 -48 -22T14 -22T78 -22',null,10,'#fbfff0')
+    paint('M-103 -1Q-72 -34 -41 -1T21 -1T85 -1',null,8,'#fff1a5')
+    for(const [x,y] of [[-72,-90],[54,-91],[69,-56],[-48,-59]])star(x,y,7,white,.2,0,ink,4,.4)
+  }else{
+    const spot=skin===4?'#ffe16a':white
+    for(const [x,y,rx,ry,r] of [[-89,-51,12,24,.52],[-41,-91,24,14,-.38],[-38,-40,15,12,-.2],[15,-70,27,25,.1],[60,-100,18,11,.72],[79,-37,17,22,-.43],[49,-25,6,5,.2],[-8,-105,6,5,.1]]){
+      if(skin===4 || skin===5)star(x,y,rx*1.17,spot,r,0,ink,skin===5?5:4,.42)
+      else oval(x,y,rx,ry,spot,0,ink,r)
+    }
   }
   paint('M-87 -63Q-45 -134 37 -103Q-35 -116 -87 -63','#ffffff99')
   oval(-59,-79,19,6,'#ffffffaa',0,ink,-.7);oval(-75,-61,5,4,'#ffffffaa')
@@ -157,4 +175,26 @@ function tracker(x,y,s,a,t,boss=false,hit=0,panic=false){
   back();back()
   let ax=47+19*cos(t*12),ay=111-27*k
   line(30,99,ax,ay,ink,30);line(30,99,ax,ay,jacket,20);hand(ax+3,ay,1,-1.1-k*.7);back()
+}
+function sleepyTurtle(x,y,s,phase=0){
+  const tuck=clamp((phase-.58)/.24,0,1),lift=phase<.58?sin(phase/.58*PI)*.65:0
+  place(x,y,s)
+  oval(-30,23,19,10,'#55946a',3,ink)
+  place(29,22,1,-lift);paint('M-8 -3Q7 -4 13 5L8 16Q2 19 -8 12Z','#68ac7b',3);back()
+  oval(0,2,68,47,'#49715d',4)
+  paint('M-29 1Q-20 -26 6 -26Q31 -24 33 2Q24 27 -3 25Q-26 20 -29 1Z','#7eaa74',3)
+  paint('M-12 -14L1 -24L15 -13L12 3L-2 10L-17 1Z','#91bf83',2,'#456c5a')
+  paint('M-24 7L-17 1L-14 17L-23 13M12 3L25 -2L23 14L10 19',null,3,'#456c5a')
+  let headX=33-tuck*11,headY=-9+tuck*17
+  place(headX,headY,1-tuck*.58)
+  oval(0,0,27,24,'#77bd83',4)
+  paint('M-11 0Q-2 -4 8 0',null,2.4,'#35644b')
+  oval(-1,7,2,2,ink)
+  paint('M-22 -13Q-18 -38 2 -37Q21 -35 24 -13',null,7,'#48365f')
+  oval(-19,-8,8,13,'#c47ce0',3,'#503a68')
+  oval(20,-8,8,13,'#c47ce0',3,'#503a68')
+  paint('M-13 -2Q-8 -7 -3 -2M5 -2Q10 -7 15 -2',null,2.5,ink)
+  back()
+  if(phase>.45){star(49,-39,8,'#ffe56b',phase*3);star(60,-49,5,white,phase*2)}
+  back()
 }

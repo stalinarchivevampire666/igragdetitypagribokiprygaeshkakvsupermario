@@ -1,0 +1,64 @@
+'use strict'
+const assert=require('node:assert/strict'), path=require('node:path'), fs=require('node:fs')
+const {pathToFileURL}=require('node:url')
+const {chromium}=require('playwright')
+;(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']})
+ const input=pathToFileURL(path.resolve(process.argv[2])).href
+ const output=process.argv[3]&&path.resolve(process.argv[3])
+ if(output)fs.mkdirSync(output,{recursive:true})
+ try {
+  for(const [width,height] of [[390,844],[360,800],[844,390]]){
+   const ctx=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,offline:true})
+   const page=await ctx.newPage(),errors=[],network=[]
+   page.on('pageerror',e=>errors.push(e.message))
+   page.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url())})
+   await page.goto(input)
+   await page.waitForFunction(()=>typeof render==='function')
+   await page.evaluate(()=>document.fonts.ready)
+   assert.equal(await page.locator('#build-version').innerText(),'v0.5.0')
+   const photo=async name=>{if(output&&width===390)await page.screenshot({path:path.join(output,'v0.5-'+name+'.png')})}
+   await page.keyboard.press('Space')
+   const stateSequence=await page.evaluate(()=>{
+    const hit=(boss=0,dist=0)=>{game.boss=boss;game.dist=dist;impact()}
+    const seq=[state.questStage]
+    hit(1);seq.push(state.questStage)
+    for(let i=0;i<3;i++)hit()
+    seq.push(state.questStage)
+    start()
+    hit();hit();hit(0,.75);seq.push(state.questStage)
+    hit();hit();pause();mode='play';hit();seq.push(state.questStage)
+    hit(1);seq.push(state.questStage)
+    for(let i=0;i<10;i++)hit()
+    hit(1)
+    mode='quest';render()
+    return seq
+   })
+   assert.deepEqual(stateSequence,['locked','antenna','antenna','antenna','boss','repair'])
+   await photo('quest')
+   const repairButton=await page.evaluate(()=>{const z=zones.find(z=>z.act===repairQuest);return z&&{x:z.x,y:z.y}})
+   assert.ok(repairButton && repairButton.x>0 && repairButton.x<width && repairButton.y>0 && repairButton.y<height)
+   await page.mouse.click(repairButton.x,repairButton.y)
+   assert.equal(await page.evaluate(()=>state.questStage),'done')
+   await page.evaluate(()=>{showFind('quiet-yard');render()})
+   await photo('quiet-yard')
+   assert.deepEqual(await page.evaluate(()=>{const coins=state.coins;const called=repairQuest();return {called, delta:state.coins-coins}}),{called:false,delta:0})
+   await page.keyboard.press('Enter')
+   assert.equal(await page.evaluate(()=>mode),'collection')
+   await photo('collection')
+   await page.evaluate(()=>{showFind('pager-x10');render()})
+   assert.equal(await page.evaluate(()=>replayId),'pager-x10')
+   await photo('pager')
+   const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('tipa-gribok-1')))
+   await page.reload()
+   await page.waitForFunction(()=>state.questStage==='done')
+   const reloaded=await page.evaluate(()=>JSON.parse(localStorage.getItem('tipa-gribok-1')))
+   for(const k of ['coins','best','classicBest','xp','finds','owned'])assert.deepEqual(reloaded[k],save[k])
+   assert.ok(['quiet-yard','pager-x10','summer-2006','caught-wave'].every(x=>reloaded.finds.includes(x)))
+   assert.deepEqual(network,[])
+   assert.deepEqual(errors,[])
+   await ctx.close()
+   console.log('0.5 packaged ZIP offline',width+'x'+height,stateSequence.join(' → '),reloaded.finds.join(', '))
+  }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

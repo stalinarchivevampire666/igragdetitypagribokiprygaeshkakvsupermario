@@ -6,6 +6,13 @@ const tasks=[
  {id:'bosses',stat:'bosses',goal:3,text:'Одолей 3 боссов',coins:18,xp:20}
 ]
 const skills=[['none','Без навыка','Обычная игра'],['mycelium','Мицелий','Один промах не прерывает комбо'],['collector','Сборщик','Монета за три точных удара подряд'],['trail','Споровый след','Подсказка центра шляпы']]
+const questStages=['locked','antenna','boss','repair','done']
+const collectionEntries=[
+ {id:'quiet-yard',name:'Тихий двор',hint:'Первый ремонт телевизора',description:'Сонная черепаха в огромных наушниках делает стойку на одной лапе и прячется в панцирь при звуке будильника.'},
+ {id:'pager-x10',name:'Пейджер',hint:'Первое комбо ×10',description:'Сигнал пойман. Черепаха уже спит.'},
+ {id:'summer-2006',name:'Лето 2006',hint:'Третья победа над боссом',description:'Переливающаяся шляпка с оригинальной графикой компакт-диска.'},
+ {id:'caught-wave',name:'Пойманная волна',hint:'Починить телевизор',description:'Шляпка за завершение квеста «Пропавший сигнал».'}
+]
 const upgradeCatalog=[
  {id:'precision',name:'Точная лапа',description:'Чуть шире окно идеального удара',max:3,prices:[90,180,360]},
  {id:'purse',name:'Кошель грибника',description:'+1 монета за каждые 5 врагов за уровень',max:3,prices:[120,240,480]}
@@ -18,7 +25,7 @@ const boosterCatalog=[
 // Keep this 0.2 task order to migrate previously saved numeric claim indexes.
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
 const saveKey='tipa-gribok-1', legacyXPForLevel=[0,80,200,360,560], xpForLevel=[0,150,400,850,1500],
- state={best:0,classicBest:0,runMode:'normal',skill:'none',coins:0,skin:0,owned:[0],sound:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,tutorialDone:false,upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
+ state={best:0,classicBest:0,runMode:'normal',skill:'none',coins:0,skin:0,owned:[0],sound:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,tutorialDone:false,questStage:'locked',finds:[],upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
 try{
  const saved=JSON.parse(localStorage.getItem(saveKey))
  if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
@@ -34,9 +41,23 @@ for(const key of ['best','classicBest','coins','hits','kills','bosses','chain'])
 }
 state.skin=Number.isSafeInteger(state.skin)&&state.skin>=0&&state.skin<caps.length?state.skin:0
 state.owned=Array.isArray(state.owned)
- ?[...new Set(state.owned.filter(skin=>Number.isSafeInteger(skin)&&skin>=0&&skin<caps.length))]
+ ?[...new Set(state.owned.filter(skin=>Number.isSafeInteger(skin)&&skin>=0&&skin<summerHatSkin))]
  :[]
 if(!state.owned.includes(0))state.owned.unshift(0)
+state.questStage=questStages.includes(state.questStage)?state.questStage:'locked'
+state.finds=Array.isArray(state.finds)
+ ?[...new Set(state.finds.filter(id=>collectionEntries.some(entry=>entry.id===id)))]
+ :[]
+if(state.questStage==='locked'&&state.bosses>0)state.questStage='antenna'
+if(state.bosses>=3){
+ if(!state.owned.includes(summerHatSkin))state.owned.push(summerHatSkin)
+ if(!state.finds.includes('summer-2006'))state.finds.push('summer-2006')
+}
+if(state.questStage==='done'){
+ if(!state.owned.includes(waveHatSkin))state.owned.push(waveHatSkin)
+ if(!state.finds.includes('quiet-yard'))state.finds.push('quiet-yard')
+ if(!state.finds.includes('caught-wave'))state.finds.push('caught-wave')
+}
 if(!state.owned.includes(state.skin))state.skin=0
 state.sound=typeof state.sound==='boolean'?state.sound:true
 state.claimed=Array.isArray(state.claimed)
@@ -72,6 +93,33 @@ state.tutorialDone=state.tutorialDone===true||state.hits>0||state.best>0||state.
 state.runMode=state.runMode==='classic'?'classic':'normal'
 if(!skills.some(s=>s[0]===state.skill)||!state.bosses)state.skill='none'
 const save=()=>{try{localStorage.setItem(saveKey,JSON.stringify(state))}catch{}}
+function discover(id){
+ if(!collectionEntries.some(entry=>entry.id===id)||state.finds.includes(id))return false
+ state.finds.push(id)
+ return true
+}
+function showFind(id,automatic=false){
+ if(!state.finds.includes(id))return false
+ replayId=id;replayAutoClose=automatic;replayTimer=automatic?1:0;mode='replay'
+ return true
+}
+function finishReplay(){replayAutoClose=false;replayTimer=0;mode='collection'}
+function updateReplay(dt){
+ if(mode!=='replay'||!replayAutoClose)return
+ replayTimer=Math.max(0,replayTimer-dt)
+ if(replayTimer===0)finishReplay()
+}
+function repairQuest(){
+ if(mode!=='quest'||state.questStage!=='repair')return false
+ state.questStage='done'
+ if(!state.owned.includes(waveHatSkin))state.owned.push(waveHatSkin)
+ const firstRepair=discover('quiet-yard')
+ discover('caught-wave')
+ save()
+ if(firstRepair)showFind('quiet-yard',true)
+ else mode='collection'
+ return true
+}
 save()
 function gainXP(amount){
  let previous=state.level,gained=Math.min(amount,xpForLevel[4]-state.xp)
@@ -81,7 +129,7 @@ function gainXP(amount){
  return state.level>previous
 }
 const native=(cmd,data='')=>window.webkit?.messageHandlers?.game?.postMessage({cmd,data})
-let W,H,U,T,B,L,R,D,land,now=0,last=0,mode='menu',zones=[],viewSkin=state.skin,shopTab='hats',shopIndex=0,game=null,audio,beat=0,nextBeat=0
+let W,H,U,T,B,L,R,D,land,now=0,last=0,mode='menu',zones=[],viewSkin=state.skin,shopTab='hats',shopIndex=0,replayId='',replayAutoClose=false,replayTimer=0,game=null,audio,beat=0,nextBeat=0
 function classic(){return game?.classic===true}
 function recordKey(){return classic()?'classicBest':'best'}
 function perfectRadius(){return .36+(classic()?0:state.upgrades.precision*.025+(game?.focus?.08:0))}
@@ -97,6 +145,13 @@ function buyBooster(id){
  const item=boosterCatalog.find(item=>item.id===id)
  if(!item||state.coins<item.price||state.boosters[id]>=99)return false
  state.coins-=item.price;state.boosters[id]++;save()
+ return true
+}
+function buyHat(index){
+ if(!Number.isSafeInteger(index)||index<0||index>=summerHatSkin||state.owned.includes(index))return false
+ const item=caps[index]
+ if(!item||state.coins<item[1])return false
+ state.coins-=item[1];state.owned.push(index)
  return true
 }
 function claimTask(id){
@@ -170,6 +225,11 @@ function icon(name){
  }else if(name==='tasks'){
   box(-12,-13,24,29,4,'#ffdc83',2.4);box(-7,-16,14,7,2,'#ff7b32',2)
   paint('M-7 2L-2 7L7 -3',null,4,'#056357')
+ }else if(name==='quest'){
+  line(-1,13,-1,-11,white,3);line(-1,-10,-11,-4,white,3);line(-1,-10,11,-4,white,3)
+  oval(-1,-12,4,4,gold);oval(-11,-4,3,3,'#ffdc83');oval(11,-4,3,3,'#ffdc83')
+ }else if(name==='collection'){
+  star(-9,0,9,gold,0,1.5,ink,4,.45);star(8,-5,9,white,.2,1.5,ink,4,.45);star(5,9,7,'#86f5dc',0,1,ink,4,.45)
  }else label(name,0,2,31,white,1.4,white)
 }
 function roundBtn(x,y,id,act,s=U,caption=''){
@@ -225,10 +285,13 @@ function menu(){
  box(-73,4,146*progress,5,2,'#83ef83')
  back()
  let n=T+h*(land?.831:.9)
- roundBtn(x-105*U,n,'skin',()=>{mode='shop';shopTab='hats';shopIndex=0;viewSkin=state.skin},U,'Шляпки')
- roundBtn(x,n,'tasks',()=>mode='tasks',U,'Задания')
- roundBtn(x+105*U,n,'?',()=>mode='help',U,'Правила')
- if(tasks.some(task=>state[task.stat]>=task.goal&&!state.claimed.includes(task.id)))oval(x+19*U,n-18*U,7*U,7*U,'#ff453a',2,white)
+ const navU=Math.min(U,(R-L)/390)
+ roundBtn(x-160*navU,n,'skin',()=>{mode='shop';shopTab='hats';shopIndex=0;viewSkin=state.skin},navU,'Шляпки')
+ roundBtn(x-80*navU,n,'tasks',()=>mode='tasks',navU,'Задания')
+ roundBtn(x,n,'quest',()=>mode='quest',navU,'Квест')
+ roundBtn(x+80*navU,n,'collection',()=>mode='collection',navU,'Находки')
+ roundBtn(x+160*navU,n,'?',()=>mode='help',navU,'Правила')
+ if(tasks.some(task=>state[task.stat]>=task.goal&&!state.claimed.includes(task.id)))oval(x-61*navU,n-18*navU,7*navU,7*navU,'#ff453a',2,white)
  balance();roundBtn(R-34*Math.max(.86,U),T+34*Math.max(.86,U),'sound',sound,Math.max(.86,U))
  button((L+R)/2,T+39*U,132,'Режим / навыки',()=>mode='skills',false,.74*U)
 }
@@ -240,7 +303,7 @@ function start(){
  if(shield)state.boosters.shield--
  if(magnet)state.boosters.magnet--
  if(focus)state.boosters.focus--
- game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,best:0,hits:0,boss:0,kills:0,recordBroken:false,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus}
+ game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,kills:0,recordBroken:false,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus}
  if(shield||magnet||focus)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
@@ -262,6 +325,8 @@ function slam(){
 function flight(g){return 1-(1-Math.min(1,g.t/(g.sec*.77)))**2+.039*sin(g.t*7)}
 function impact(){
  let g=game
+ const questStageBefore=state.questStage
+ g.summerHatFound=false
  g.phase='hit';g.t=0;g.pop=.63;state.tutorialDone=true
  g.ok=abs(g.dist)<=1.05
  const perf=abs(g.dist)<perfectRadius()
@@ -269,8 +334,24 @@ function impact(){
  g.shake=g.ok?perf?9:5:7
  if(g.ok){
   g.hits++;state.hits++;g.chain++;g.best=Math.max(g.chain,g.best);state.chain=Math.max(g.best,state.chain)
+  if(g.chain===10&&discover('pager-x10'))g.pagerFound=true
   let king=g.boss===1
-  if(g.boss){g.boss--;if(king)state.bosses++}
+  if(g.boss){
+   g.boss--
+   if(king){
+    state.bosses++
+    if(state.bosses===1&&questStageBefore==='locked'){state.questStage='antenna';g.questInvite=true}
+    if(state.bosses===3){
+     if(!state.owned.includes(summerHatSkin))state.owned.push(summerHatSkin)
+     if(discover('summer-2006'))g.summerHatFound=true
+    }
+    if(questStageBefore==='boss'&&g.questTracking){state.questStage='repair';g.questBossFound=true}
+   }
+  }
+  if(g.questTracking&&questStageBefore==='antenna'){
+   if(perf&&++g.questStreak===3){state.questStage='boss';g.questStreak=0;g.signalTime=.7}
+   else if(!perf)g.questStreak=0
+  }
   let pts=(king?100:perf?25:10)*Math.min(10,g.chain),cash=0
   if(defeated){
    const previousKills=state.kills
@@ -283,7 +364,7 @@ function impact(){
   if(g.skill==='collector'&&g.preciseStreak===3){cash++;g.preciseStreak=0}
   let leveled=gainXP((perf?2:state.hits%4===0?1:0)+(king?12:0))
   g.score+=pts;g.coins+=cash;state.coins+=cash;const keyRecord=recordKey(),newRecord=g.score>state[keyRecord]&&!g.recordBroken;if(newRecord)g.recordBroken=true;state[keyRecord]=Math.max(state[keyRecord],g.score)
-  g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts+(leveled?'  Уровень '+state.level+'!':'')+(newRecord?' · РЕКОРД!':'')
+  g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts+(leveled?'  Уровень '+state.level+'!':'')+(newRecord?' · РЕКОРД!':'')+(g.questInvite?' · Новый квест!':'')+(g.questBossFound?' · Телевизор ждёт ремонта':'')+(g.summerHatFound?' · Шляпка найдена!':'')
   note(130,.18,'sine',.25,0,42);let key=440*2**(Math.min(12,g.chain)/12)
   note(key,.16,'triangle',.18,.03);if(perf||king)note(key*1.5,.25,'sine',.09,.12)
   if(king){note(1046,.25,'triangle',.18,.25);g.hp=Math.min(3,g.hp+1)}
@@ -292,6 +373,7 @@ function impact(){
   if(g.shield){g.shield=false;g.text='Щит спас от промаха!'}
   else{g.hp--;g.text=g.dist>0?'Рановато!':'Поздно!'}
   g.preciseStreak=0
+  if(g.questTracking&&questStageBefore==='antenna')g.questStreak=0
   if(g.skill==='mycelium'&&!g.myceliumUsed){g.myceliumUsed=true;g.text+=' · Мицелий'}else g.chain=0
   note(210,.32,'triangle',.16,0,65);native('impact','miss')
  }
@@ -302,7 +384,7 @@ function impact(){
  save()
 }
 function advance(dt){
- let g=game;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt)
+ let g=game;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt);g.signalTime=Math.max(0,g.signalTime-dt)
  g.sparks=g.sparks.filter(p=>{p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=615*dt;p.age+=dt;return p.age<.57})
  if(g.phase==='hit')g.dist-=g.velocity*dt
  if(g.phase==='fly'){
@@ -366,6 +448,11 @@ function gameFrame(){
  roundBtn(R-35*q,T+35*q,'pause',pause,q)
  let bot=H*.78+(B-H*.78)*.51
  if(g.boss){label('БОСС   '+g.boss+' / 3',x,bot-27*U,20*U,'#ffb6cf',4*U)}
+ if(g.signalTime>0){
+  let pulse=.78+.22*sin(now*24)
+  place(L+44*U,T+130*U,pulse);star(0,0,13,gold,now*1.8,2,ink,4,.45);back()
+  label('СИГНАЛ',L+92*U,T+130*U,13*U,gold,3*U,ink,92*U)
+ }
  let txt=hit?(g.ok?'Ещё!':'Попробуй снова'):ready?(perfect?'БЕЙ!':'ЖМИ!'):!state.tutorialDone?'Жми, когда шляпа под тобой':''
  let w=(ready&&!hit?171:333)*U
  if(txt){box(x-w/2,bot-21*U,w,44*U,21*U,ready&&!hit?'#ccfc4f':'#101b36dc',3*U,ink)
@@ -390,7 +477,7 @@ function panel(){
  box(-175,-232,350,469,34,'#0c182e',5)
  box(-175,-239,350,469,34,grad(-238,226,'#12666f','#09394c','#12243f'),5)
  box(-167,-231,334,453,27,null,2,'#469d98')
- let title={skills:'Режим и навыки',tasks:'Задания',shop:'Магазин',help:'Как играть',pause:'Пауза',over:game&&game.score>game.record?'Новый рекорд!':'Игра окончена'}[mode]
+ let title={skills:'Режим и навыки',tasks:'Задания',quest:'Квест',collection:'Найденное',shop:'Магазин',help:'Как играть',pause:'Пауза',over:game&&game.score>game.record?'Новый рекорд!':'Игра окончена'}[mode]
  label(title,0,-184,31,gold,6,ink,288)
  back()
  const btn=(yy,t,f,p=false,w=257)=>button(x,y+s*yy,w,t,f,p,s)
@@ -400,8 +487,13 @@ function panel(){
   tag('Рекорд  '+state[recordKey()],-47,21,gold)
   tag('Комбо ×'+game.best+'     Монеты +'+game.coins,-10,19)
   tag('Опыт +'+game.xp+' XP',22,19,gold)
-  btn(69,'ЕЩЁ РАЗ',start,true);btn(143,copied||'Поделиться',share,false,214)
-  tag('В меню',200,19);area(x,y+s*200,166*s,44*s,home)
+  const eventLines=[]
+  if(game.pagerFound)eventLines.push('Пейджер: сигнал пойман. Черепаха уже спит.')
+  if(game.questInvite)eventLines.push('В лесу снова слышен сигнал. Найди источник точными ударами.')
+  eventLines.forEach((line,i)=>tag(line,40+i*14,12,gold,310))
+  btn(eventLines.length?103:69,'ЕЩЁ РАЗ',start,true)
+  btn(eventLines.length?160:153,copied||'Поделиться',share,false,214)
+  tag('В меню',211,19);area(x,y+s*211,166*s,44*s,home)
  }else if(mode==='skills'){
   tag('Режим игры',-125,19,gold)
   btn(-79,state.runMode==='classic'?'Классика (без бонусов)':'Обычный',()=>{state.runMode=state.runMode==='classic'?'normal':'classic';save()},true,292)
@@ -431,16 +523,17 @@ function panel(){
    area(tx,ty,98*s,52*s,()=>{shopTab=key;shopIndex=0})
   })
   if(shopTab==='hats'){
-   let [n,price]=caps[viewSkin],owned=state.owned.includes(viewSkin)
+   let [n,price]=caps[viewSkin],owned=state.owned.includes(viewSkin),special=viewSkin>=summerHatSkin
    hero(x,y-10*s+sin(now*3)*5*s,.52*s,.08,now,viewSkin)
    roundBtn(x-128*s,y-10*s,'‹',()=>viewSkin=(viewSkin+caps.length-1)%caps.length,s)
    roundBtn(x+128*s,y-10*s,'›',()=>viewSkin=(viewSkin+1)%caps.length,s)
    tag(n,77,25)
    tag('Монеты  '+state.coins,113,18,gold)
-   btn(170,owned?state.skin===viewSkin?'НАДЕТО':'НАДЕТЬ':state.coins>=price?'КУПИТЬ ЗА '+price:'Нужно '+price+' монет',()=>{
-    if(!owned){if(state.coins<price){note(130);return}state.coins-=price;state.owned.push(viewSkin)}
+   if(special&&!owned)tag(viewSkin===summerHatSkin?'Откроется после 3-й победы над боссом':'Награда за квест',143,13,gold,300)
+   btn(170,owned?state.skin===viewSkin?'НАДЕТО':'НАДЕТЬ':special?'ЗАКРЫТО':state.coins>=price?'КУПИТЬ ЗА '+price:'Нужно '+price+' монет',()=>{
+    if(!owned&&!buyHat(viewSkin)){note(130);return}
     state.skin=viewSkin;save();home()
-   },owned||state.coins>=price,279)
+   },owned||!special&&state.coins>=price,279)
   }else if(shopTab==='upgrades'){
    const item=upgradeCatalog[shopIndex%upgradeCatalog.length],level=state.upgrades[item.id],price=item.prices[level]
    roundBtn(x-128*s,y-75*s,'‹',()=>shopIndex=(shopIndex+upgradeCatalog.length-1)%upgradeCatalog.length,s)
@@ -471,18 +564,76 @@ function panel(){
     else tag(earned?'Получено  +'+task.coins+' монет · +'+task.xp+' XP':state[task.stat]+' / '+task.goal+' · +'+task.coins+' монет · +'+task.xp+' XP',yy+34,16,gold)
   })
   tag('Монеты  '+state.coins,177,20)
+ }else if(mode==='quest'){
+  const stages={
+   locked:['Сигнал пока не слышен','Победи первого босса, чтобы открыть квест.'],
+   antenna:['Найти антенну','Три точных попадания подряд за один забег.'],
+   boss:['Поймать сигнал','Антенна найдена. Победи любого босса.'],
+   repair:['Починить телевизор','Сигнал пойман. Починка бесплатна.'],
+   done:['Квест завершён','Телевизор работает. Шляпка уже в коллекции.']
+  }[state.questStage]
+  tag(stages[0],-119,23,gold)
+  tag(stages[1],-76,17,white,300)
+  if(state.questStage==='antenna')tag('Промах или обычный удар сбросит серию.',-54,13,'#c7d5e6',300)
+  const stepIndex={locked:0,antenna:1,boss:2,repair:3,done:4}[state.questStage]
+  const labels=['Победи первого босса','Найди антенну: 3 точных удара подряд','Победи босса','Почини телевизор']
+  labels.forEach((step,i)=>tag((i<stepIndex?'✓':i===stepIndex?'›':'·')+' '+step,-14+i*38,16,i<stepIndex?'#91f2ba':i===stepIndex?gold:'#a9b5c9',310))
+  if(state.questStage==='repair')btn(138,'ПОЧИНИТЬ ТЕЛЕВИЗОР',repairQuest,true,290)
+  else if(state.questStage==='done')btn(143,'ПОВТОРИТЬ ЭПИЗОД',()=>showFind('quiet-yard'),false,270)
+  else tag('Награда: особая косметическая шляпка',151,14,gold)
+  btn(204,'В меню',home)
+ }else if(mode==='collection'){
+  collectionEntries.forEach((entry,i)=>{
+   const yy=-118+i*68,found=state.finds.includes(entry.id)
+   place(x,y+s*yy,s)
+   box(-135,-31,270,62,15,found?grad(-31,31,'#ffef76','#ffd22d','#f39a1a'):grad(-31,31,'#315269','#203b53','#172d45'),4,found?'#61352c':'#152b40')
+   box(-131,-27,262,54,12,null,1.5,found?'#fff3a0':'#61738a')
+   label(found?entry.name:'???',0,-8,18*s,found?ink:'#c4cedc',0,ink,248*s)
+   label(found?entry.hint:'Ещё не найдено',0,15,11*s,found?'#7b411d':'#a9b5c9',0,ink,248*s)
+   back()
+   area(x,y+s*yy,270*s,62*s,()=>{if(found)showFind(entry.id)})
+  })
+  tag(state.finds.length+' / '+collectionEntries.length+' находки',157,15,gold)
+  btn(198,'В меню',home)
  }
  if(!['pause','over'].includes(mode))roundBtn(x+153*s,y-213*s,'×',home,s)
+}
+function replayFrame(){
+ ctx.fillStyle='#06142ce8';ctx.fillRect(0,0,W,H)
+ const x=(L+R)/2,y=(T+B)/2,s=Math.min((R-L)/390,(B-T)/520,1.35)
+ const entry=collectionEntries.find(item=>item.id===replayId)
+ place(x,y,s)
+ box(-174,-225,348,450,30,'#0c182e',5)
+ box(-166,-217,332,434,24,grad(-215,216,'#12666f','#09394c','#12243f'),4,'#469d98')
+ label(entry?entry.name:'Находка',0,-175,29,gold,5,ink,300)
+ if(replayId==='quiet-yard'){
+  sleepyTurtle(0,18,1.55,replayAutoClose?1-replayTimer:Math.abs(sin(now*1.6)))
+  label('Субботнее шоу «Тихий двор»',0,108,16,white,3,ink,300)
+  label('БИП! Будильник!',0,139,14,gold,2,ink,280)
+ }else if(replayId==='pager-x10'){
+  box(-106,-50,212,116,18,'#d7e5cd',4,'#252643')
+  box(-96.5,-40,193,96,12,'#b7d5ab',2,'#61765c')
+  label('ЛЕСНОЙ ПЕЙДЖЕР',0,-20,12,'#324937',0,ink,174)
+  label('Сигнал пойман.',0,4,14,'#263d33',0,ink,180)
+  label('Черепаха уже спит.',0,27,13,'#263d33',0,ink,184)
+ }else if(replayId==='summer-2006'||replayId==='caught-wave'){
+  hero(0,30,1.02,.04,now,replayId==='summer-2006'?summerHatSkin:waveHatSkin)
+  label(replayId==='summer-2006'?'Третья победа над боссом':'Награда за квест',0,136,14,white,3,ink,300)
+ }else label(entry?entry.description:'',0,30,16,white,2,ink,300)
+ back()
+ button(x,y+176*s,230,replayAutoClose?'ПРОПУСТИТЬ':'В КОЛЛЕКЦИЮ',finishReplay,false,s)
 }
 function render(){
  zones=[];ctx.drawImage(sky,0,0,W,H);motes()
  if(mode==='menu')menu()
  else if(mode==='play')gameFrame()
+ else if(mode==='replay')replayFrame()
  else panel()
 }
 function frame(ms){
  const dt=Math.min(.05,(ms-last)/1000);last=ms;now+=dt
  if(mode==='play'){advance(dt);music()}
+ updateReplay(dt)
  if(mode!=='over')copied=''
  render();requestAnimationFrame(frame)
 }
@@ -492,15 +643,17 @@ canvas.addEventListener('pointerdown',e=>{
  unlock();const z=target(e.clientX,e.clientY)
  if(z){note(554,.09,'triangle');z.act();render()}
  else if(mode==='play')slam()
+ else if(mode==='replay')finishReplay()
 })
 canvas.addEventListener('pointermove',e=>canvas.style.cursor=mode==='play'||target(e.clientX,e.clientY)?'pointer':'default')
 window.addEventListener('keydown',e=>{
  if(e.repeat)return
- if(e.code==='Escape'||e.code==='KeyP'){if(mode==='pause')mode='play';else if(mode==='play')pause();else home()}
- if((e.code==='Space'||e.code==='Enter')&&['menu','over','play','pause'].includes(mode)){
+ if(e.code==='Escape'||e.code==='KeyP'){if(mode==='pause')mode='play';else if(mode==='play')pause();else if(mode==='replay')finishReplay();else home()}
+ if((e.code==='Space'||e.code==='Enter')&&['menu','over','play','pause','replay'].includes(mode)){
   e.preventDefault();unlock()
   if(mode==='play')slam()
   else if(mode==='pause')mode='play'
+  else if(mode==='replay')finishReplay()
   else start()
  }
 })

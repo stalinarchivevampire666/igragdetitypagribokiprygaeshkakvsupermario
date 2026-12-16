@@ -5,6 +5,7 @@ const assert = require('node:assert/strict')
 const files = ['art.js','forest.js','game.js']
 const script = files.map(file => fs.readFileSync(__dirname + '/../Game/' + file, 'utf8')).join('\n')
 const runnableScript = script.replace('resize();requestAnimationFrame(frame)','')
+const summerHatSkin=6,waveHatSkin=7
 function makeContext(saved){
  const values = new Map()
  if(saved!==undefined)values.set('tipa-gribok-1',typeof saved==='string'?saved:JSON.stringify(saved))
@@ -215,11 +216,130 @@ assert.equal(game.hp,2)
 `, economy.context)
 console.log('OK: slow XP migration, shop purchases, limited boosters and kill rewards')
 
+const hatShop=makeContext({coins:300})
+vm.runInNewContext(runnableScript+`
+assert.equal(buyHat(summerHatSkin),false)
+assert.equal(buyHat(waveHatSkin),false)
+assert.equal(buyHat(3),true)
+assert.equal(buyHat(3),false)
+assert.equal(state.coins,210)
+assert.ok(state.owned.includes(3))
+`,hatShop.context)
+
+const questMigration=makeContext({bosses:1,skin:summerHatSkin,owned:[0,summerHatSkin],finds:null})
+vm.runInNewContext(runnableScript+`
+assert.equal(state.questStage,'antenna')
+assert.deepEqual(Array.from(state.owned),[0])
+assert.deepEqual(Array.from(state.finds),[])
+assert.equal(state.skin,0)
+`,questMigration.context)
+
+const summerMigration=makeContext({bosses:3,skin:6,owned:[0,6],finds:['unknown']})
+vm.runInNewContext(runnableScript+`
+assert.ok(state.owned.includes(summerHatSkin))
+assert.equal(state.skin,summerHatSkin)
+assert.deepEqual(Array.from(state.finds),['summer-2006'])
+`,summerMigration.context)
+
+const questFlow=makeContext({sound:false})
+vm.runInNewContext(runnableScript+`
+start()
+game.boss=1;game.dist=0;impact()
+assert.equal(state.questStage,'antenna')
+assert.equal(game.questInvite,true)
+assert.equal(game.questTracking,false)
+assert.equal(JSON.parse(localStorage.getItem(saveKey)).questStage,'antenna')
+home();start()
+assert.equal(game.questTracking,true)
+game.dist=0;impact();game.dist=0;impact()
+assert.equal(game.questStreak,2)
+pause();mode='play'
+game.dist=0;impact()
+assert.equal(state.questStage,'boss')
+assert.equal(game.signalTime,.7)
+assert.equal(JSON.parse(localStorage.getItem(saveKey)).questStage,'boss')
+game.boss=1;game.dist=0;impact()
+assert.equal(state.questStage,'repair')
+assert.equal(game.questBossFound,true)
+const coinsBeforeRepair=state.coins
+assert.equal(repairQuest(),false);mode='quest'
+assert.equal(repairQuest(),true)
+assert.equal(state.questStage,'done')
+assert.equal(state.coins,coinsBeforeRepair)
+assert.ok(state.owned.includes(waveHatSkin))
+assert.deepEqual(Array.from(state.finds),['quiet-yard','caught-wave'])
+assert.equal(mode,'replay')
+assert.equal(repairQuest(),false)
+assert.equal(state.coins,coinsBeforeRepair)
+updateReplay(1)
+assert.equal(mode,'collection')
+const foundBefore=Array.from(state.finds)
+assert.equal(showFind('quiet-yard'),true)
+finishReplay()
+assert.deepEqual(Array.from(state.finds),foundBefore)
+assert.equal(state.coins,coinsBeforeRepair)
+`,questFlow.context)
+console.log('OK: quest unlock, exact-hit series, pause, boss, repair and replay')
+
+const failedQuestSeries=makeContext({questStage:'antenna'})
+vm.runInNewContext(runnableScript+`
+start()
+game.dist=0;impact();game.dist=0;impact()
+game.dist=.6;impact()
+assert.equal(state.questStage,'antenna')
+assert.equal(game.questStreak,0)
+game.dist=0;impact();game.dist=0;impact();game.dist=2;impact()
+assert.equal(state.questStage,'antenna')
+assert.equal(game.questStreak,0)
+`,failedQuestSeries.context)
+
+const myceliumQuest=makeContext({questStage:'antenna',bosses:1,skill:'mycelium'})
+vm.runInNewContext(runnableScript+`
+start()
+game.dist=0;impact();game.dist=0;impact()
+assert.equal(game.chain,2)
+game.dist=2;impact()
+assert.equal(game.questStreak,0)
+assert.equal(state.questStage,'antenna')
+assert.equal(game.chain,2)
+`,myceliumQuest.context)
+
+const collectorQuest=makeContext({questStage:'antenna',bosses:1,skill:'collector'})
+vm.runInNewContext(runnableScript+`
+start()
+for(let i=0;i<3;i++){game.dist=0;impact()}
+assert.equal(state.questStage,'boss')
+assert.equal(state.coins,4)
+`,collectorQuest.context)
+
+const discoveries=makeContext({questStage:'done',bosses:2})
+vm.runInNewContext(runnableScript+`
+start()
+game.chain=9;game.dist=0;impact()
+assert.equal(game.pagerFound,true)
+assert.ok(state.finds.includes('pager-x10'))
+game.chain=9;game.dist=0;impact()
+assert.equal(game.pagerFound,true)
+assert.equal(state.finds.filter(id=>id==='pager-x10').length,1)
+start();game.chain=9;game.dist=0;impact();assert.equal(game.pagerFound,false)
+game.boss=1;game.dist=0;impact()
+assert.equal(state.bosses,3)
+assert.equal(game.summerHatFound,true)
+assert.ok(state.owned.includes(summerHatSkin))
+assert.equal(state.finds.filter(id=>id==='summer-2006').length,1)
+game.boss=1;game.dist=0;impact()
+assert.equal(state.bosses,4)
+assert.equal(game.summerHatFound,false)
+assert.equal(state.finds.filter(id=>id==='summer-2006').length,1)
+`,discoveries.context)
+console.log('OK: one-time pager and third-boss rewards')
+
 const gameRoot = __dirname + '/../Game/'
 const index = fs.readFileSync(gameRoot + 'index.html', 'utf8')
 const manifest = JSON.parse(fs.readFileSync(gameRoot + 'manifest.webmanifest', 'utf8'))
 const serviceWorker = fs.readFileSync(gameRoot + 'service-worker.js', 'utf8')
 assert.ok(fs.existsSync(__dirname + '/../Screenshots/gameplay-v0.3.png'))
+for (const shot of ['quest','collection','quiet-yard','pager']) assert.ok(fs.existsSync(__dirname + '/../Screenshots/v0.5-'+shot+'.png'))
 assert.equal(manifest.display, 'standalone')
 assert.equal(manifest.scope, './')
 assert.ok(manifest.icons.some(icon => icon.src === './icon.png'))
@@ -280,7 +400,7 @@ async function testOfflineUpgrade(){
  assert.equal(skipped,true)
  await dispatch('activate',{})
  assert.equal(claimed,true)
- assert.deepEqual(await caches.keys(),['gribobas-beta-0.4.1'])
+ assert.deepEqual(await caches.keys(),['gribobas-beta-0.5.0'])
  assert.equal(storage.get('tipa-gribok-1'),savedProgress)
  let offlineResponse
  handlers.fetch({
@@ -292,7 +412,7 @@ async function testOfflineUpgrade(){
 }
 
 testOfflineUpgrade().then(
- ()=>console.log('OK: 0.2-to-0.4 cache upgrade, offline launch and saved progress preservation'),
+ ()=>console.log('OK: 0.2-to-0.5 cache upgrade, offline launch and saved progress preservation'),
  error=>{console.error(error);process.exitCode=1}
 )
 
