@@ -39,9 +39,10 @@ const {chromium}=require('playwright')
    await page.waitForFunction(([w,h])=>W===w&&H===h,[width,height])
    const result=await page.evaluate(()=>{settingsLabels.clear();render()
     const count=zones.length,inside=zones.every(z=>z.x>=L&&z.x<=R&&z.y>=T&&z.y<=B&&target(z.x,z.y)===z)
-    return {count,inside,labels:['Подсказка внизу','Музыка','Звуковые эффекты','Визуальные эффекты: выкл.','НАЗАД'].every(v=>settingsLabels.has(v))}
+    const overlap=zones.some((a,i)=>zones.slice(i+1).some(b=>Math.abs(a.x-b.x)<(a.w+b.w)/2&&Math.abs(a.y-b.y)<(a.h+b.h)/2))
+    return {count,inside,overlap,labels:['Подсказка внизу','Музыка','Звуковые эффекты','Визуальные эффекты','Визуал: выкл.','НАЗАД'].every(v=>settingsLabels.has(v))}
    })
-   assert.deepEqual(result,{count:8,inside:true,labels:true})
+   assert.deepEqual(result,{count:8,inside:true,overlap:false,labels:true})
   }
   await tapZone(7);assert.equal((await read()).mode,'menu')
   await page.keyboard.press('Space')
@@ -49,8 +50,7 @@ const {chromium}=require('playwright')
   await page.touchscreen.tap(300,190)
   assert.equal(await page.evaluate(()=>showTapHint(game)),false)
   assert.equal(await page.evaluate(()=>{
-   state.tapHint='off';const d=null
-   if(d)game.enemy=d;else game.enemy={decoy:true,name:'Ложный проводник',tier:1,color:'#ff4455',body:'#ff4455',accent:'#f44',hp:1}
+   state.tapHint='off';game.enemy={decoy:true,name:'Ложный проводник',tier:1,color:'#ff4455',body:'#ff4455',accent:'#f44',hp:1}
    settingsLabels.clear();drawDangerBanner(game);state.tapHint='first'
    return settingsLabels.has('НЕ БЕЙ')
   }),true)
