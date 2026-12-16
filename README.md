@@ -1,4 +1,6 @@
-# игра, где ты типа грибок и прыгаешь как в супермарио
+# ГРИБОБАС - КОРОЛЬ ГРИБОВ
+
+игра, где ты типа грибок и прыгаешь как в супермарио
 
 [План развития и выхода в App Store](ROADMAP.md) · [Проверки iOS](https://github.com/stalinarchivevampire666/igragdetitypagribokiprygaeshkakvsupermario/actions/workflows/ios.yml)
 
