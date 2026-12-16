@@ -1,6 +1,7 @@
 'use strict'
 const assert=require('node:assert/strict')
 const path=require('node:path')
+const fs=require('node:fs')
 const {pathToFileURL}=require('node:url')
 const {chromium}=require('playwright')
 ;(async()=>{
@@ -19,12 +20,20 @@ const {chromium}=require('playwright')
   const url=pathToFileURL(path.resolve(process.argv[2])).href
   await page.goto(url)
   const badge=page.locator('#build-version')
-  assert.equal(await badge.innerText(),'v0.4.2')
+  const version=fs.readFileSync(path.resolve(__dirname,'../Game/game.js'),'utf8').match(/^const SCORE_VERSION='([^']+)'$/m)[1]
+  assert.equal(await badge.innerText(),'v'+version)
   assert.equal(await badge.isVisible(),true)
   await page.keyboard.press('Space')
   await page.waitForFunction(()=>mode==='play')
   await page.waitForFunction(()=>testLabels.has('Рекорд: 0'))
   const result=await page.evaluate(()=>{
+   start();game.hp=99;game.heroAge=.5
+   for(let i=0;i<360;i++)advance(1/120)
+   const passive=Math.abs(flight(game))<1e-10&&game.hp<99&&game.score===0
+   start();game.heroAge=.5;game.dist=game.velocity*.115;slam()
+   advance(.114);const pending=game.phase==='drop'&&game.score===0
+   advance(.001);const manual=game.manualImpact&&game.score>0
+   state.best=0;start()
    let normal=state.best
    game.dist=0;impact()
    let old=game.dist;advance(.10)
@@ -32,8 +41,11 @@ const {chromium}=require('playwright')
    state.runMode='classic';start();game.dist=0;impact()
    const wasTutorialDone=state.tutorialDone
    state.runMode='normal';start()
-   return {moved,normal,newBest,classicBest:state.classicBest,wasTutorialDone,begin:2.1/enemyVelocity(0,0),end:2.1/enemyVelocity(50,180),save:JSON.parse(localStorage.getItem('tipa-gribok-1')).classicBest}
+   return {passive,pending,manual,moved,normal,newBest,classicBest:state.classicBest,wasTutorialDone,begin:2.1/enemyVelocity(0,0),end:2.1/enemyVelocity(50,180),save:JSON.parse(localStorage.getItem('tipa-gribok-1')).classicBest}
   })
+  assert.equal(result.passive,true)
+  assert.equal(result.pending,true)
+  assert.equal(result.manual,true)
   assert.equal(result.moved,true)
   assert.ok(result.newBest>result.normal)
   assert.ok(result.classicBest>0 && result.save===result.classicBest)

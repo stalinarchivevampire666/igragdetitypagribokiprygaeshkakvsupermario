@@ -1,0 +1,72 @@
+name: Publish GRIBOBAS 0.5.1
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-gribobas-051.yml'
+      - 'Game/**'
+      - 'Tests/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-gribobas-051.yml'
+permissions:
+  contents: read
+concurrency:
+  group: gribobas-release-051
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test gameplay, build and launch exact ZIP
+        run: |
+          set -euo pipefail
+          node Tests/game.cjs
+          python3 Tests/package-local-vibe.py --version 0.5.1
+          unzip -q dist/GRIBOBAS-0.5.1-Local-Vibe.zip -d dist/unpacked
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+          GRIBOBAS_VERSION=0.5.1 node Tests/local-vibe-05.cjs dist/unpacked/index.html
+      - name: Verify the uploaded ZIP before publishing
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v0.5.1
+          asset=GRIBOBAS-0.5.1-Local-Vibe.zip
+          zip=dist/$asset
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          entry=GRIBOBAS-0.5.1-Local-Vibe.html
+          unzip -p "$zip" index.html > "dist/$entry"
+          (cd dist && sha256sum "$asset" "$entry" > SHA256SUMS.txt)
+          cat > dist/release-notes.md <<'NOTES'
+          ## Что нового
+          - Квест «Пропавший сигнал»: найди антенну, победи босса и бесплатно почини телевизор.
+          - Коллекция из четырёх находок, пейджер за комбо ×10, «Тихий двор» и две косметические шляпки.
+          - Обычный и классический рекорды начинаются с нуля при смене версии и сохраняются между запусками одной версии. Монеты, опыт, шляпки и квест не сбрасываются при обновлении существующего профиля. У нового проекта Local Vibe может быть отдельное хранилище.
+          
+          ## Как играть
+          В Local Vibe импортируй `GRIBOBAS-0.5.1-Local-Vibe.html` из «Файлов». Это тот же `index.html`, что и в полноценном ZIP. Открой импортированный файл, а не предпросмотр прежнего проекта. В меню должна быть метка **v0.5.1**. Не удаляй прежний проект, если нужен остальной прогресс.
+          
+          Сборка проверена офлайн в Chromium на трёх размерах экрана. Импорт в Local Vibe на физическом iPhone не проверялся.
+          NOTES
+          gh release create "$tag" "$zip" "dist/$entry" dist/SHA256SUMS.txt --draft --target "$GITHUB_SHA" --title 'ГРИБОБАС 0.5.1' --notes-file dist/release-notes.md
+          mkdir -p dist/redownload
+          gh release download "$tag" --pattern "$asset" --pattern "$entry" --dir dist/redownload
+          cmp "dist/$entry" "dist/redownload/$entry"
+          cmp "$zip" "dist/redownload/$asset"
+          unzip -q "dist/redownload/$asset" -d dist/redownload/unpacked
+          GRIBOBAS_VERSION=0.5.1 node Tests/local-vibe-05.cjs dist/redownload/unpacked/index.html
+          gh release edit "$tag" --draft=false --latest
+          gh release view "$tag" --json isDraft,isPrerelease,tagName,url

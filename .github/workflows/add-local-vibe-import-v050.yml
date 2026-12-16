@@ -1,0 +1,45 @@
+name: Add verified Local Vibe single-file import
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/add-local-vibe-import-v050.yml'
+permissions:
+  contents: read
+concurrency:
+  group: gribobas-local-vibe-v050-import
+  cancel-in-progress: false
+jobs:
+  import-file:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.5.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Extract exact HTML from the existing public release ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download v0.5.0 --pattern 'GRIBOBAS-0.5.0-Local-Vibe.zip' --pattern 'SHA256SUMS.txt' --dir dist
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          unzip -p GRIBOBAS-0.5.0-Local-Vibe.zip index.html > GRIBOBAS-0.5.0-Local-Vibe.html
+          grep -q 'v0.5.0</span>' GRIBOBAS-0.5.0-Local-Vibe.html
+      - name: Test the uniquely named import file and attach it without replacing the ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+          node Tests/local-vibe-05.cjs dist/GRIBOBAS-0.5.0-Local-Vibe.html
+          gh release upload v0.5.0 dist/GRIBOBAS-0.5.0-Local-Vibe.html
+          gh release download v0.5.0 --pattern 'GRIBOBAS-0.5.0-Local-Vibe.html' --dir dist/verified
+          cmp dist/GRIBOBAS-0.5.0-Local-Vibe.html dist/verified/GRIBOBAS-0.5.0-Local-Vibe.html
