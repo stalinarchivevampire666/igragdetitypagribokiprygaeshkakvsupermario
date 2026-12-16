@@ -306,7 +306,7 @@ function start(){
  if(shield)state.boosters.shield--
  if(magnet)state.boosters.magnet--
  if(focus)state.boosters.focus--
- game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,kills:0,recordBroken:false,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus}
+ game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,kills:0,recordBroken:false,phase:'fly',heroAge:0,manualStrike:false,manualImpact:false,sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus}
  if(shield||magnet||focus)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
@@ -320,7 +320,7 @@ function enemyVelocity(kills,seconds){
 function wave(){
  let g=game
  if(g.hits%12===9&&!g.boss)g.boss=3
- g.phase='fly';g.t=0;g.p=0
+ g.phase='fly';g.t=0;g.p=0;g.manualStrike=false;g.manualImpact=false
  g.speed=3.2;g.velocity=enemyVelocity(g.kills,g.run);g.sec=g.speed/g.velocity
  g.dir=g.hits<3?1:Math.random()<.42?-1:1
  g.dist=g.speed;g.offset=0
@@ -328,16 +328,22 @@ function wave(){
 function slam(){
  let g=game
  if(g.phase!=='fly')return
- g.phase='drop';g.from=flight(g);g.t=0;g.train=false
+ g.phase='drop';g.manualStrike=true;g.from=flight(g);g.t=0;g.train=false
  note(620,.105,'triangle',.128,0,105)
 }
-function flight(g){return 1-(1-Math.min(1,g.t/(g.sec*.77)))**2+.039*sin(g.t*7)}
-function impact(){
+const HERO_ASCENT=.5,HERO_DESCENT=3
+function flight(g){
+ const age=g.heroAge%(HERO_ASCENT+HERO_DESCENT)
+ return age<HERO_ASCENT?1-(1-age/HERO_ASCENT)**2:1-((age-HERO_ASCENT)/HERO_DESCENT)**2
+}
+function impact(manual=true){
  let g=game
  const questStageBefore=state.questStage
  g.summerHatFound=false
  g.phase='hit';g.t=0;g.pop=.63;state.tutorialDone=true
- g.ok=abs(g.dist)<=1.05
+ g.manualImpact=manual
+ if(manual)g.heroAge=0
+ g.ok=manual&&abs(g.dist)<=1.05
  const perf=abs(g.dist)<perfectRadius()
  const defeated=!g.boss||g.boss===1
  g.shake=g.ok?perf?9:5:7
@@ -392,15 +398,15 @@ function impact(){
  }
  save()
 }
-function advance(dt){
- let g=game;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt);g.signalTime=Math.max(0,g.signalTime-dt)
+function advance(dt,heroDt=dt){
+ let g=game;g.heroAge+=heroDt;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt);g.signalTime=Math.max(0,g.signalTime-dt)
  g.sparks=g.sparks.filter(p=>{p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=615*dt;p.age+=dt;return p.age<.57})
  if(g.phase==='hit')g.dist-=g.velocity*dt
  if(g.phase==='fly'){
     g.dist-=g.velocity*dt
-    if(g.dist< -1.32){g.from=flight(g);g.t=0;g.phase='drop'}
+    if(g.dist< -1.32){g.manualStrike=false;g.t=0;g.phase='drop'}
  }else if(g.phase==='drop'){
-    g.dist-=g.velocity*Math.min(dt,Math.max(0,.115-(g.t-dt)));if(g.t>=.115)impact()
+    g.dist-=g.velocity*Math.min(dt,Math.max(0,.115-(g.t-dt)));if(g.t>=.115)impact(g.manualStrike)
  }else if(g.t>(g.ok?.185:.47)){
    if(g.hp<=0){mode='over';note(175,.43,'triangle',.13);note(110,.6,'triangle',.13,.22)}
    else wave()
@@ -415,11 +421,13 @@ function gameFrame(){
  let g=game,x=W/2,u=Math.min(W/386,(B-T)/625),y=H*.78-15*u,
      scale=(g.boss? .79:.58)*u,r=scale*71,hat=y-193*scale,
      ready=abs(g.dist-(g.phase==='fly'?g.velocity*.115:0))<=1.05,perfect=abs(g.dist-(g.phase==='fly'?g.velocity*.115:0))<perfectRadius(),mark=ready?'#abff37':white,
-     h=g.phase==='fly'?flight(g):g.phase==='drop'?g.from*(1-Math.min(1,g.t/.115)**2):0
- let fy=hat-(g.boss?35:0)*scale,hy=fy-(fy-(T+(B-T)*.34))*h,
-    hx=x+r*g.dir*g.dist,hit=g.phase==='hit'
- if(hit&&!g.ok)hy=y
- if(hit&&g.ok)hy+=scale*85*sin(Math.min(1,g.t/.185)*PI)
+     h=flight(g),heroBase=y-193*.58*u,heroTop=T+(B-T)*.34,
+     strike=g.phase==='drop'&&g.manualStrike,hit=g.phase==='hit',strikeImpact=hit&&g.manualImpact
+ let fy=hat-(g.boss?35:0)*scale,hy=heroBase-(heroBase-heroTop)*h,
+    hx=x+r*g.dir*g.dist
+ if(strike){const from=heroBase-(heroBase-heroTop)*g.from;hy=from+(fy-from)*Math.min(1,g.t/.115)**2}
+ if(strikeImpact&&!g.ok)hy=y
+ if(strikeImpact&&g.ok)hy=fy+scale*85*sin(Math.min(1,g.t/.185)*PI)
  place(sin(now*157)*u*g.shake,cos(now*197)*u*g.shake)
  if(g.boss){ctx.fillStyle='#80026736';ctx.fillRect(0,0,W,H)}
  
@@ -435,12 +443,12 @@ function gameFrame(){
  if(g.dir===-1)place(hx,hat+squish*scale*106,-1,0,1);else place(hx,hat+squish*scale*106)
  tracker(0,0,scale,0,g.run*1.08,!!g.boss||g.hits>0&&g.hits%12===0&&hit&&g.ok,squish,ready)
  back()
- if(g.phase==='drop'){
+ if(strike){
   place(x,hy,u);paint('M-38 -52L-20 -165L-12 -118L3 -198L23 -107L39 -156L36 -32', '#ffff95cb');back()
  }
  if(g.skill==='trail'&&ready&&!hit)oval(x,fy,12*u,5*u,'#fff9a8',2,white)
  if(ready&&!hit)glow(x,hy-45*u,96*u,'#fbff72cf')
- hero(x,hy-46*u,.5*u,hit?.07:sin(g.run*5)*.11,g.run,state.skin,1-squish*.16,hit&&!g.ok?1:0)
+ hero(x,hy-46*u,.5*u,strikeImpact?.07:sin(g.run*5)*.11,g.run,state.skin,1-squish*.16,strikeImpact&&!g.ok?1:0)
  if(g.pop>0)label(g.text,x,T+(B-T)*.21-(.63-g.pop)*40*u,25*u,g.ok?gold:'#ff9d87',6*u,ink,W*.87)
  for(let p of g.sparks){place(x+p.x*u,fy+p.y*u,u);fade(1-p.age/.57);star(0,0,p.size,p.c,p.age*8,1,ink,5,.55);back()}
  back()
@@ -640,8 +648,8 @@ function render(){
  else panel()
 }
 function frame(ms){
- const dt=Math.min(.05,(ms-last)/1000);last=ms;now+=dt
- if(mode==='play'){advance(dt);music()}
+ const elapsed=Math.max(0,(ms-last)/1000),dt=Math.min(.05,elapsed);last=ms;now+=dt
+ if(mode==='play'){advance(dt,!document.hidden&&elapsed<=1?elapsed:0);music()}
  updateReplay(dt)
  if(mode!=='over')copied=''
  render();requestAnimationFrame(frame)

@@ -483,3 +483,31 @@ assert.equal(game.magnetKills,0)
 assert.equal(state.coins,16) // 8 underlying coins, 8 extra: ordinary play does not profit.
 `,ordinaryMagnet.context)
 console.log('OK: 0.6 five-times difficulty clock, 36s window, floor and magnet payback')
+
+{
+ const {context}=makeContext()
+ vm.runInNewContext(runnableScript + `
+ for(const run of [0,36,120]){
+  start();game.run=run;game.hp=99;wave()
+  const speed=game.velocity
+  for(let i=0;i<60;i++)advance(1/120)
+  assert.ok(Math.abs(flight(game)-1)<1e-10)
+  const hp=game.hp
+  for(let i=0;i<360;i++)advance(1/120)
+  assert.ok(Math.abs(flight(game))<1e-10)
+  assert.ok(game.hp<hp && game.score===0)
+  assert.ok(game.velocity>=speed)
+  assert.ok(Math.abs(game.heroAge-3.5)<1e-10)
+ }
+ start();game.heroAge=.5;game.dist=game.velocity*.115;slam()
+ assert.equal(game.from,1)
+ advance(.114)
+ assert.equal(game.phase,'drop');assert.equal(game.score,0)
+ advance(.001)
+ assert.equal(game.phase,'hit');assert.equal(game.score,25)
+ assert.equal(game.heroAge,0);assert.equal(game.manualImpact,true)
+ start();advance(.05,.4)
+ assert.equal(game.heroAge,.4);assert.equal(game.run,.05)
+ `,context)
+ console.log('OK: independent 0.5s ascent, 3s passive descent, auto miss and 115ms manual strike')
+}
