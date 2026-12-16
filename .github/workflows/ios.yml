@@ -1,0 +1,28 @@
+name: iOS
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Game/**"
+      - "Tests/**"
+      - "App.swift"
+      - "Assets.xcassets/**"
+      - "TipaGribok.xcodeproj/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test gameplay
+        run: node Tests/game.cjs
+      - name: Build for iOS Simulator
+        run: |
+          xcodebuild -project TipaGribok.xcodeproj -scheme TipaGribok -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Build" CODE_SIGNING_ALLOWED=NO build
+          test -f "$RUNNER_TEMP/Build/Build/Products/Debug-iphonesimulator/TipaGribok.app/Game/index.html"
