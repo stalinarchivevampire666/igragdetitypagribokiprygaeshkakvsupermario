@@ -8,10 +8,14 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 game = root / 'Game'
 cli = argparse.ArgumentParser(description=__doc__)
-cli.add_argument('--version', default='0.4.2')
+source_version = re.search(r"^const SCORE_VERSION='([^']+)'$", (game / 'game.js').read_text(encoding='utf-8'), re.M)
+expected_version = source_version.group(1) if source_version else None
+cli.add_argument('--version', default=expected_version or '0.4.2')
 version = cli.parse_args().version
 if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
     cli.error('version must be numeric major.minor.patch')
+if expected_version and version != expected_version:
+    cli.error(f'archive version {version} does not match game version {expected_version}')
 out = root / 'dist' / f'GRIBOBAS-{version}-Local-Vibe.zip'
 out.parent.mkdir(exist_ok=True)
 html = (game / 'index.html').read_text(encoding='utf-8')
