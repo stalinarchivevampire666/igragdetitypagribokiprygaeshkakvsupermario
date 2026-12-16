@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<title>игра, где ты типа грибок и прыгаешь как в супермарио</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#064a52">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Game;src:url(bold.ttf) format('truetype');font-weight:700}
+html,body,canvas{width:100%;height:100%;margin:0;display:block;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;overflow:hidden;background:#074954;-webkit-touch-callout:none}
+body{position:fixed;inset:0}#safe{position:absolute;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+</style></head>
+<body><div id="safe"></div><canvas id="game" role="application" aria-label="игра, где ты типа грибок и прыгаешь как в супермарио. жми, когда грибник под тобой."></canvas>
+<script src="art.js"></script><script src="forest.js"></script><script src="game.js"></script></body></html>
