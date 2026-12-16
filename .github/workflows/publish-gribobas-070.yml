@@ -42,10 +42,6 @@ jobs:
           tag=v0.7.0
           asset=GRIBOBAS-0.7.0-Local-Vibe.zip
           zip=dist/$asset
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release already exists; refusing to overwrite."
-            exit 1
-          fi
           entry=GRIBOBAS-0.7.0-Local-Vibe.html
           unzip -p "$zip" index.html > "dist/$entry"
           (cd dist && sha256sum "$asset" "$entry" > SHA256SUMS.txt)
@@ -56,6 +52,7 @@ jobs:
           - Обычные мобы имеют 1–2 HP, мини-боссы 5 HP, боссы 10 HP. Опасная цель пульсирует красным, показывает треугольник и «ОПАСНО · НЕ БЕЙ». Крупное предупреждение в центре подсказывает пропустить её: попадание заканчивает забег.
           - За реально заработанные на мобах монеты игра показывает анимацию и воспроизводит короткий звон, если звук включён. Награды не менялись.
           - Пять новых бустеров, сохранение прежних предметов и прогресса; два рекорда сбрасываются только при смене версии.
+          - Подсказку «ЖМИ» можно скрыть, оставить до первого касания или держать включённой. Громкость музыки и звуковых эффектов настраивается отдельно.
           - Музыка и игра останавливаются, когда экран скрыт, и не делают случайный удар при возврате.
 
           ## Как играть
@@ -63,7 +60,17 @@ jobs:
           
           Сборка проверена офлайн в Chromium на трёх размерах экрана. Импорт 0.7 на физическом iPhone не проверялся.
           NOTES
-          gh release create "$tag" "$zip" "dist/$entry" dist/SHA256SUMS.txt --draft --target "$GITHUB_SHA" --title 'ГРИБОБАС 0.7' --notes-file dist/release-notes.md
+          previous_draft=ba66a03e78bb2395c817b95e4fa8cfe2380303a5
+          if gh release view "$tag" --json isDraft,tagName,targetCommitish > dist/existing-release.json; then
+            jq -e --arg old "$previous_draft" --arg now "$GITHUB_SHA" --arg tag "$tag" \
+              '.isDraft and .tagName == $tag and (.targetCommitish == $old or .targetCommitish == $now)' dist/existing-release.json
+            gh release edit "$tag" --draft --target "$GITHUB_SHA" --notes-file dist/release-notes.md
+            gh release view "$tag" --json isDraft,targetCommitish \
+              | jq -e --arg now "$GITHUB_SHA" '.isDraft and .targetCommitish == $now'
+            gh release upload "$tag" "$zip" "dist/$entry" dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$tag" "$zip" "dist/$entry" dist/SHA256SUMS.txt --draft --target "$GITHUB_SHA" --title 'ГРИБОБАС 0.7' --notes-file dist/release-notes.md
+          fi
           mkdir -p dist/redownload
           gh release download "$tag" --pattern "$asset" --pattern "$entry" --dir dist/redownload
           gh release download "$tag" --pattern SHA256SUMS.txt --dir dist/redownload
@@ -78,4 +85,5 @@ jobs:
           node Tests/shop-tools-browser.cjs dist/redownload/unpacked/index.html
           GRIBOBAS_HTML=dist/redownload/unpacked/index.html node Tests/run-locations.cjs dist/screenshots
           gh release edit "$tag" --draft=false --latest
-          gh release view "$tag" --json isDraft,isPrerelease,tagName,url
+          gh release view "$tag" --json isDraft,isPrerelease,tagName,url,targetCommitish
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
