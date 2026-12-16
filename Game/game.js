@@ -1,10 +1,11 @@
 'use strict'
 const canvas=document.querySelector('#game'), sky=document.createElement('canvas'), screenCtx=canvas.getContext('2d',{alpha:false})
 const tasks=[
- {id:'hits',stat:'hits',goal:15,text:'Попади по 15 шляпам',coins:12,xp:20},
- {id:'chain',stat:'chain',goal:8,text:'Собери комбо ×8',coins:20,xp:30},
- {id:'bosses',stat:'bosses',goal:3,text:'Одолей 3 боссов',coins:35,xp:40}
+ {id:'hits',stat:'hits',goal:15,text:'Попади по 15 шляпам',coins:6,xp:10},
+ {id:'chain',stat:'chain',goal:8,text:'Собери комбо ×8',coins:10,xp:15},
+ {id:'bosses',stat:'bosses',goal:3,text:'Одолей 3 боссов',coins:18,xp:20}
 ]
+const skills=[['none','Без навыка','Обычная игра'],['mycelium','Мицелий','Один промах не прерывает комбо'],['collector','Сборщик','Монета за три точных удара подряд'],['trail','Споровый след','Подсказка центра шляпы']]
 const upgradeCatalog=[
  {id:'precision',name:'Точная лапа',description:'Чуть шире окно идеального удара',max:3,prices:[90,180,360]},
  {id:'purse',name:'Кошель грибника',description:'+1 монета за каждые 5 врагов за уровень',max:3,prices:[120,240,480]}
@@ -17,7 +18,7 @@ const boosterCatalog=[
 // Keep this 0.2 task order to migrate previously saved numeric claim indexes.
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
 const saveKey='tipa-gribok-1', legacyXPForLevel=[0,80,200,360,560], xpForLevel=[0,150,400,850,1500],
- state={best:0,coins:0,skin:0,owned:[0],sound:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
+ state={best:0,classicBest:0,runMode:'normal',skill:'none',coins:0,skin:0,owned:[0],sound:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,tutorialDone:false,upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
 try{
  const saved=JSON.parse(localStorage.getItem(saveKey))
  if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
@@ -28,7 +29,7 @@ try{
   if(!hasKillCount)state.kills=state.hits
  }
 }catch{}
-for(const key of ['best','coins','hits','kills','bosses','chain']){
+for(const key of ['best','classicBest','coins','hits','kills','bosses','chain']){
  if(!Number.isSafeInteger(state[key])||state[key]<0)state[key]=0
 }
 state.skin=Number.isSafeInteger(state.skin)&&state.skin>=0&&state.skin<caps.length?state.skin:0
@@ -67,6 +68,9 @@ if(state.xpVersion<2){
  state.xpVersion=2
 }
 state.level=levelForXP(state.xp)
+state.tutorialDone=state.tutorialDone===true||state.hits>0||state.best>0||state.kills>0
+state.runMode=state.runMode==='classic'?'classic':'normal'
+if(!skills.some(s=>s[0]===state.skill)||!state.bosses)state.skill='none'
 const save=()=>{try{localStorage.setItem(saveKey,JSON.stringify(state))}catch{}}
 save()
 function gainXP(amount){
@@ -78,7 +82,9 @@ function gainXP(amount){
 }
 const native=(cmd,data='')=>window.webkit?.messageHandlers?.game?.postMessage({cmd,data})
 let W,H,U,T,B,L,R,D,land,now=0,last=0,mode='menu',zones=[],viewSkin=state.skin,shopTab='hats',shopIndex=0,game=null,audio,beat=0,nextBeat=0
-function perfectRadius(){return .36+state.upgrades.precision*.025+(game?.focus?.08:0)}
+function classic(){return game?.classic===true}
+function recordKey(){return classic()?'classicBest':'best'}
+function perfectRadius(){return .36+(classic()?0:state.upgrades.precision*.025+(game?.focus?.08:0))}
 function buyUpgrade(id){
  const item=upgradeCatalog.find(item=>item.id===id)
  if(!item)return false
@@ -205,11 +211,12 @@ function menu(){
  back()
  logo(x,T+h*(land?.309:.185),U*(land?.92:.855))
  const y=T+h*(land?.63:.772)
- if(state.best>0){
+ const menuBest=state.runMode==='classic'?state.classicBest:state.best
+ if(menuBest>0){
    place(x,y-61*U,U);box(-91,-15,182,32,16,'#102137dc');place(-67,1,.71);icon('cup');back()
-   label('Рекорд  '+state.best,13,2,18);back()
+   label('Рекорд  '+menuBest,13,2,18);back()
  }
- button(x,y,244,'ИГРАТЬ',start,true,U*(1+.012*sin(4*now)),true)
+ button(x,y,244,state.runMode==='classic'?'КЛАССИКА':'ИГРАТЬ',start,true,U*(1+.012*sin(4*now)),true)
  const floor=xpForLevel[state.level-1],ceiling=xpForLevel[state.level]||xpForLevel[4],
        progress=state.level===5?1:(state.xp-floor)/(ceiling-floor),py=T+h*(land?.735:.838)
  place(x,py,U)
@@ -223,38 +230,39 @@ function menu(){
  roundBtn(x+105*U,n,'?',()=>mode='help',U,'Правила')
  if(tasks.some(task=>state[task.stat]>=task.goal&&!state.claimed.includes(task.id)))oval(x+19*U,n-18*U,7*U,7*U,'#ff453a',2,white)
  balance();roundBtn(R-34*Math.max(.86,U),T+34*Math.max(.86,U),'sound',sound,Math.max(.86,U))
+ button((L+R)/2,T+39*U,132,'Режим / навыки',()=>mode='skills',false,.74*U)
 }
 
 // Each approach is measured in hat radii, independent of screen size.
 function start(){
  mode='play';beat=0;nextBeat=0
- let shield=state.boosters.shield>0,magnet=state.boosters.magnet>0,focus=state.boosters.focus>0
+ let isClassic=state.runMode==='classic',shield=!isClassic&&state.boosters.shield>0,magnet=!isClassic&&state.boosters.magnet>0,focus=!isClassic&&state.boosters.focus>0
  if(shield)state.boosters.shield--
  if(magnet)state.boosters.magnet--
  if(focus)state.boosters.focus--
- game={score:0,coins:0,hp:3,chain:0,record:state.best,best:0,hits:0,boss:0,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus}
+ game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,best:0,hits:0,boss:0,kills:0,recordBroken:false,phase:'fly',sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus}
  if(shield||magnet||focus)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
+function enemyVelocity(kills,seconds){return 2.625+14*Math.pow(Math.min(seconds,180)/180,1.75)+.9*(1-Math.exp(-kills*.04))+2*(1-Math.exp(-Math.max(0,seconds-180)/60))}
 function wave(){
  let g=game
  if(g.hits%12===9&&!g.boss)g.boss=3
  g.phase='fly';g.t=0;g.p=0
- g.speed=2.8+Math.min(4.4,g.hits*.13)+Math.random()*.3
- g.sec=(g.hits===0?1.38:Math.max(.66,1.18-g.hits*.015))*(.92+Math.random()*.16)
+ g.speed=3.2;g.velocity=enemyVelocity(g.kills,g.run);g.sec=g.speed/g.velocity
  g.dir=g.hits<3?1:Math.random()<.42?-1:1
  g.dist=g.speed;g.offset=0
 }
 function slam(){
  let g=game
- if(g.phase!=='fly'||g.t<.15)return
+ if(g.phase!=='fly')return
  g.phase='drop';g.from=flight(g);g.t=0;g.train=false
  note(620,.105,'triangle',.128,0,105)
 }
 function flight(g){return 1-(1-Math.min(1,g.t/(g.sec*.77)))**2+.039*sin(g.t*7)}
 function impact(){
  let g=game
- g.phase='hit';g.t=0;g.pop=.63
+ g.phase='hit';g.t=0;g.pop=.63;state.tutorialDone=true
  g.ok=abs(g.dist)<=1.05
  const perf=abs(g.dist)<perfectRadius()
  const defeated=!g.boss||g.boss===1
@@ -266,14 +274,16 @@ function impact(){
   let pts=(king?100:perf?25:10)*Math.min(10,g.chain),cash=0
   if(defeated){
    const previousKills=state.kills
-   state.kills++
-   let purseBonus=Math.floor(state.kills*state.upgrades.purse/5)-Math.floor(previousKills*state.upgrades.purse/5)
-   cash=(king?12:perf?2:1)+purseBonus
+   state.kills++;g.kills++
+   let purseBonus=classic()?0:Math.floor(state.kills*state.upgrades.purse/5)-Math.floor(previousKills*state.upgrades.purse/5)
+   cash=(king?5:perf?1:state.kills%3===0?1:0)+purseBonus
    if(g.magnetKills>0){cash*=2;g.magnetKills--}
   }
-  let leveled=gainXP((perf?5:1)+(king?40:0))
-  g.score+=pts;g.coins+=cash;state.coins+=cash;state.best=Math.max(state.best,g.score)
-  g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts+(leveled?'  Уровень '+state.level+'!':'')
+  g.preciseStreak=perf?g.preciseStreak+1:0
+  if(g.skill==='collector'&&g.preciseStreak===3){cash++;g.preciseStreak=0}
+  let leveled=gainXP((perf?2:state.hits%4===0?1:0)+(king?12:0))
+  g.score+=pts;g.coins+=cash;state.coins+=cash;const keyRecord=recordKey(),newRecord=g.score>state[keyRecord]&&!g.recordBroken;if(newRecord)g.recordBroken=true;state[keyRecord]=Math.max(state[keyRecord],g.score)
+  g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts+(leveled?'  Уровень '+state.level+'!':'')+(newRecord?' · РЕКОРД!':'')
   note(130,.18,'sine',.25,0,42);let key=440*2**(Math.min(12,g.chain)/12)
   note(key,.16,'triangle',.18,.03);if(perf||king)note(key*1.5,.25,'sine',.09,.12)
   if(king){note(1046,.25,'triangle',.18,.25);g.hp=Math.min(3,g.hp+1)}
@@ -281,7 +291,8 @@ function impact(){
  }else{
   if(g.shield){g.shield=false;g.text='Щит спас от промаха!'}
   else{g.hp--;g.text=g.dist>0?'Рановато!':'Поздно!'}
-  g.chain=0
+  g.preciseStreak=0
+  if(g.skill==='mycelium'&&!g.myceliumUsed){g.myceliumUsed=true;g.text+=' · Мицелий'}else g.chain=0
   note(210,.32,'triangle',.16,0,65);native('impact','miss')
  }
  for(let i=0;i<24;i++){
@@ -294,10 +305,10 @@ function advance(dt){
  let g=game;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt)
  g.sparks=g.sparks.filter(p=>{p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=615*dt;p.age+=dt;return p.age<.57})
  if(g.phase==='fly'){
-    g.dist=g.speed*(1-g.t/g.sec)
+    g.dist-=g.velocity*dt
     if(g.dist< -1.32){g.from=flight(g);g.t=0;g.phase='drop'}
  }else if(g.phase==='drop'){
-    if(g.t>=.115)impact()
+    g.dist-=g.velocity*Math.min(dt,Math.max(0,.115-(g.t-dt)));if(g.t>=.115)impact()
  }else if(g.t>(g.ok?.185:.47)){
    if(g.hp<=0){mode='over';note(175,.43,'triangle',.13);note(110,.6,'triangle',.13,.22)}
    else wave()
@@ -311,7 +322,7 @@ function heart(x,y,s,on){
 function gameFrame(){
  let g=game,x=W/2,u=Math.min(W/386,(B-T)/625),y=H*.78-15*u,
      scale=(g.boss? .79:.58)*u,r=scale*71,hat=y-193*scale,
-     ready=abs(g.dist)<=1.05,perfect=abs(g.dist)<perfectRadius(),mark=ready?'#abff37':white,
+     ready=abs(g.dist-(g.phase==='fly'?g.velocity*.115:0))<=1.05,perfect=abs(g.dist-(g.phase==='fly'?g.velocity*.115:0))<perfectRadius(),mark=ready?'#abff37':white,
      h=g.phase==='fly'?flight(g):g.phase==='drop'?g.from*(1-Math.min(1,g.t/.115)**2):0
  let fy=hat-(g.boss?35:0)*scale,hy=fy-(fy-(T+(B-T)*.34))*h,
     hx=x+r*g.dir*g.dist,hit=g.phase==='hit'
@@ -335,6 +346,7 @@ function gameFrame(){
  if(g.phase==='drop'){
   place(x,hy,u);paint('M-38 -52L-20 -165L-12 -118L3 -198L23 -107L39 -156L36 -32', '#ffff95cb');back()
  }
+ if(g.skill==='trail'&&ready&&!hit)oval(x,fy,12*u,5*u,'#fff9a8',2,white)
  if(ready&&!hit)glow(x,hy-45*u,96*u,'#fbff72cf')
  hero(x,hy-46*u,.5*u,hit?.07:sin(g.run*5)*.11,g.run,state.skin,1-squish*.16,hit&&!g.ok?1:0)
  if(g.pop>0)label(g.text,x,T+(B-T)*.21-(.63-g.pop)*40*u,25*u,g.ok?gold:'#ff9d87',6*u,ink,W*.87)
@@ -343,19 +355,20 @@ function gameFrame(){
  let q=Math.max(.82,U)
  for(let i=0;i<3;i++)heart(L+(27+i*34)*q,T+32*q,.79*q,g.hp>i)
  label(g.score,x,T+37*q,42*q,white,8*q)
- if(g.chain>1)label('КОМБО ×'+g.chain,x,T+80*q,20*q,gold,5*q)
+ label('Рекорд: '+state[recordKey()],x,T+68*q,15*q,gold,3*q)
+ if(g.chain>1)label('КОМБО ×'+g.chain,x,T+93*q,18*q,gold,5*q)
  let buffs=[]
  if(g.shield)buffs.push('ЩИТ')
  if(g.magnetKills)buffs.push('МАГНИТ '+g.magnetKills)
  if(g.focus)buffs.push('ФОКУС')
- if(buffs.length)label(buffs.join(' · '),x,T+106*q,13*q,gold,3*q)
+ if(buffs.length)label(buffs.join(' · '),x,T+118*q,13*q,gold,3*q)
  roundBtn(R-35*q,T+35*q,'pause',pause,q)
  let bot=H*.78+(B-H*.78)*.51
  if(g.boss){label('БОСС   '+g.boss+' / 3',x,bot-27*U,20*U,'#ffb6cf',4*U)}
- let txt=hit?(g.ok?'Ещё!':'Попробуй снова'):ready?(perfect?'БЕЙ!':'ЖМИ!'):g.hits<3?'Жми, когда шляпа под тобой':'Поймай момент'
+ let txt=hit?(g.ok?'Ещё!':'Попробуй снова'):ready?(perfect?'БЕЙ!':'ЖМИ!'):!state.tutorialDone?'Жми, когда шляпа под тобой':''
  let w=(ready&&!hit?171:333)*U
- box(x-w/2,bot-21*U,w,44*U,21*U,ready&&!hit?'#ccfc4f':'#101b36dc',3*U,ink)
- label(txt,x,bot+2*U,(ready&&!hit?27:18)*U,ready&&!hit?ink:white,0,ink,w-16*U)
+ if(txt){box(x-w/2,bot-21*U,w,44*U,21*U,ready&&!hit?'#ccfc4f':'#101b36dc',3*U,ink)
+ label(txt,x,bot+2*U,(ready&&!hit?27:18)*U,ready&&!hit?ink:white,0,ink,w-16*U)}
  if(g.hits>=3&&!g.boss)label('До босса  '+(9-g.hits%12),x,bot+44*U,16*U,white,4*U)
 }
 function pause(){if(mode==='play')mode='pause'}
@@ -376,18 +389,26 @@ function panel(){
  box(-175,-232,350,469,34,'#0c182e',5)
  box(-175,-239,350,469,34,grad(-238,226,'#12666f','#09394c','#12243f'),5)
  box(-167,-231,334,453,27,null,2,'#469d98')
- let title={tasks:'Задания',shop:'Магазин',help:'Как играть',pause:'Пауза',over:game&&game.score>game.record?'Новый рекорд!':'Игра окончена'}[mode]
+ let title={skills:'Режим и навыки',tasks:'Задания',shop:'Магазин',help:'Как играть',pause:'Пауза',over:game&&game.score>game.record?'Новый рекорд!':'Игра окончена'}[mode]
  label(title,0,-184,31,gold,6,ink,288)
  back()
  const btn=(yy,t,f,p=false,w=257)=>button(x,y+s*yy,w,t,f,p,s)
  const tag=(txt,yy,sz=20,c=white,max=304)=>label(txt,x,y+s*yy,sz*s,c,0,ink,max*s)
  if(mode==='over'){
   tag(game.score,-101,57)
-  tag('Рекорд  '+state.best,-47,21,gold)
+  tag('Рекорд  '+state[recordKey()],-47,21,gold)
   tag('Комбо ×'+game.best+'     Монеты +'+game.coins,-10,19)
   tag('Опыт +'+game.xp+' XP',22,19,gold)
   btn(69,'ЕЩЁ РАЗ',start,true);btn(143,copied||'Поделиться',share,false,214)
   tag('В меню',200,19);area(x,y+s*200,166*s,44*s,home)
+ }else if(mode==='skills'){
+  tag('Режим игры',-125,19,gold)
+  btn(-79,state.runMode==='classic'?'Классика (без бонусов)':'Обычный',()=>{state.runMode=state.runMode==='classic'?'normal':'classic';save()},true,292)
+  const skill=skills.find(s=>s[0]===state.skill)||skills[0]
+  tag(state.bosses?skill[1]:'Навыки после первого босса',-12,21)
+  if(state.bosses){tag(skill[2],30,15,gold);btn(82,'Сменить навык',()=>{state.skill=skills[(skills.findIndex(s=>s[0]===state.skill)+1)%skills.length][0];save()},false,280)}
+  tag('Смена бесплатна. В классике навыки отключены.',139,13)
+  btn(191,'В меню',home)
  }else if(mode==='pause'){
   tag('Счёт  '+game.score,-101,27)
   btn(-25,'ДАЛЬШЕ',()=>mode='play',true)

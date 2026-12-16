@@ -1,0 +1,50 @@
+name: Publish corrected Gribobas 0.4
+on:
+  push:
+    branches: [fix/beta-0.4-source]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test source
+        run: |
+          node --check Game/game.js
+          node Tests/game.cjs
+      - name: Package source and standalone game
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          python3 - <<'PY'
+          import base64, re
+          from pathlib import Path
+          root=Path('Game')
+          html=(root/'index.html').read_text()
+          html=re.sub(r'<link rel="manifest"[^>]*>', '', html)
+          html=re.sub(r'<link rel="(?:apple-touch-icon|icon)"[^>]*>', '', html)
+          html=re.sub(r'<title>[^<]+</title>', '<title>ГРИБОБАС 0.4</title>', html)
+          font=base64.b64encode((root/'bold.ttf').read_bytes()).decode()
+          html=html.replace('url(bold.ttf)', 'url(data:font/ttf;base64,'+font+')')
+          for name in ('art.js','forest.js','game.js'):
+              src=(root/name).read_text()
+              needle='<script src="'+name+'"></script>'
+              assert needle in html
+              html=html.replace(needle,'<script>\n'+src+'\n</script>')
+          html=re.sub(r'<script>\s*if \("serviceWorker" in navigator[\s\S]*?</script>', '', html)
+          assert (root/'game.js').read_text() in html
+          assert 'src="game.js"' not in html
+          Path('dist/index.html').write_text(html)
+          Path('dist/Gribobas-0.4.html').write_text(html)
+          PY
+          cp -r Game dist/Game
+          printf '%s\n' 'ГРИБОБАС 0.4. Для Local Vibe импортируйте index.html из ZIP. Game/ содержит исходную игру. Физическое тестирование ещё необходимо.' > dist/README.txt
+          (cd dist && zip -r ../Gribobas-0.4.zip index.html Game README.txt)
+      - name: Publish verified prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.4.1-beta Gribobas-0.4.zip dist/Gribobas-0.4.html --target "$GITHUB_SHA" --title 'ГРИБОБАС 0.4' --prerelease --notes 'Исправленная сборка 0.4. ZIP и HTML собраны из одного проверенного исходного Game/. Добавлены навыки, классический режим, живые рекорды, одноразовое обучение, непрерывное движение и рост сложности. Физическое тестирование на iPhone не завершено. Предыдущая сборка v0.4.0-beta устарела.'
+          gh release edit v0.4.0-beta --notes 'Устаревшая предварительная сборка. Используйте исправленный релиз v0.4.1-beta.' || true
