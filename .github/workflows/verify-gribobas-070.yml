@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: startsWith(github.head_ref, 'feature/0.7-') || github.head_ref == 'release/0.7.0' || github.head_ref == 'fix/0.7-mob-location-pacing'
+    if: startsWith(github.head_ref, 'feature/0.7-') || startsWith(github.head_ref, 'release/0.7.0') || github.head_ref == 'fix/0.7-mob-location-pacing'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
