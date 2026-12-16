@@ -652,3 +652,19 @@ console.log('OK: background frame cancellation, zero resume delta, resize coales
  `,context)
  console.log('OK: independent 0.5s ascent, 3s passive descent, auto miss and 115ms manual strike')
 }
+
+const particleCompaction=makeContext({sound:false})
+vm.runInNewContext(runnableScript+`
+start()
+const buffer=game.sparks
+const expired={x:0,y:0,dx:1,dy:1,age:.56}
+const a={x:1,y:2,dx:4,dy:6,age:0}, b={x:3,y:4,dx:8,dy:10,age:.5}
+buffer.push(expired,a,b)
+advance(.02)
+assert.equal(game.sparks,buffer)
+assert.equal(buffer.length,2);assert.equal(buffer[0],a);assert.equal(buffer[1],b)
+assert.equal(a.x,1.08);assert.equal(a.y,2.12);assert.equal(a.dy,18.3);assert.equal(a.age,.02)
+advance(.56)
+assert.equal(game.sparks,buffer);assert.equal(buffer.length,0)
+`,particleCompaction.context)
+console.log('OK: impact particles keep reusable buffer, expiry, draw order and trajectory')

@@ -533,7 +533,13 @@ function impact(manual=true){
 }
 function advance(dt,heroDt=dt){
  let g=game;g.heroAge+=heroDt;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt);g.signalTime=Math.max(0,g.signalTime-dt)
- g.sparks=g.sparks.filter(p=>{p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=615*dt;p.age+=dt;return p.age<.57})
+ // Keep particle order for the renderer without allocating an array every tick.
+ let survivingSparks=0
+ for(const spark of g.sparks){
+  spark.x+=spark.dx*dt;spark.y+=spark.dy*dt;spark.dy+=615*dt;spark.age+=dt
+  if(spark.age<.57)g.sparks[survivingSparks++]=spark
+ }
+ g.sparks.length=survivingSparks
  if(g.phase==='hit')g.dist-=g.velocity*dt
  if(g.phase==='fly'){
     const previousDist=g.dist;g.dist-=g.velocity*dt
