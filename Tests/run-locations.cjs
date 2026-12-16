@@ -14,11 +14,11 @@ const {chromium}=require('playwright')
   await page.keyboard.press('Space')
   await page.waitForFunction(()=>mode==='play')
   const dir=process.argv[2];if(dir)await fs.mkdir(dir,{recursive:true})
-  const keys=await page.evaluate(()=>[0,249,250,749,750,1499,1500,9999,NaN].map(locationForScore))
+  const keys=await page.evaluate(()=>[0,59.999,60,119.999,120,179.999,180,9999,NaN].map(locationForTime))
   assert.deepEqual(keys,[0,0,1,1,2,2,3,3,0])
   const hashes=new Set()
-  for(const [score,id] of [[0,0],[250,1],[750,2],[1500,3]]){
-   await page.evaluate(score=>{game.score=score;render()},score)
+  for(const [seconds,id] of [[0,0],[60,1],[120,2],[180,3]]){
+   await page.evaluate(seconds=>{game.activeRun=seconds;render()},seconds)
    assert.equal(await page.evaluate(()=>scenery),id)
    const png=await page.screenshot(dir?{path:path.join(dir,`location-${id}.png`)}:{})
    hashes.add(crypto.createHash('sha256').update(png).digest('hex'))
@@ -34,6 +34,6 @@ const {chromium}=require('playwright')
    return [steady,resized,draws,scenery,game.score]
   }),[0,1,2,0,0])
   assert.deepEqual(errors,[])
-  console.log('OK: exact score thresholds, four rendered scenes, cache reuse, resize invalidation, new-run reset')
+  console.log('OK: exact active-time milestones, four rendered scenes, cache reuse, resize invalidation, new-run reset')
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

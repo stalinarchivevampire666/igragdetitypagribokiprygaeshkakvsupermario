@@ -25,7 +25,7 @@ const boosterCatalog=[
  {id:'beacon',name:'Лесной маяк',description:'Подсвечивает точку удара первые 20 с',price:9},
  {id:'clock',name:'Песочные часы',description:'25 с показывают время до резкого темпа',price:5},
  {id:'fork',name:'Камертон',description:'До пяти сигналов перед ударом за 30 с',price:8},
- {id:'compass',name:'Лесной компас',description:'35 с показывает очки до новой локации',price:7}
+ {id:'compass',name:'Лесной компас',description:'35 с уточняет время до новой локации',price:7}
 ]
 // Keep this 0.2 task order to migrate previously saved numeric claim indexes.
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
@@ -174,7 +174,7 @@ function cacheScenery(zone){
  ctx=sky.getContext('2d');ctx.setTransform(D,0,0,D,0,0);ctx.lineJoin='round';ctx.lineCap='round';ctx.textAlign='center';ctx.textBaseline='middle'
  try{drawRunLocation(zone,W,H);scenery=zone}finally{ctx=screenCtx}
 }
-function shownScenery(){return game&&['play','pause','over'].includes(mode)?locationForScore(game.score):0}
+function shownScenery(){return game&&['play','pause','over'].includes(mode)?locationForTime(game.activeRun):0}
 function resize(){
  let safe=getComputedStyle(document.querySelector('#safe'))
  W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2.4,Math.sqrt(4200000/W/H))
@@ -227,13 +227,14 @@ function button(x,y,w,text,act,prime=true,s=U,play=false){
  label(text,play?17:0,2,prime?32:21,prime?ink:white,prime?1.45:0,ink,w-(play?95:30))
  back();area(x,y,w*s,(h+8)*s,act)
 }
+const MOB_TIME_SCALE=2.5, FAST_PACE_AT=180/MOB_TIME_SCALE
 function clockInfo(g){
- return g.clockUntil>g.run&&g.run<36?Math.ceil(36-g.run):null
+ return g.clockUntil>g.run&&g.run<FAST_PACE_AT?Math.ceil(FAST_PACE_AT-g.run):null
 }
 function compassInfo(g){
  if(!(g.compassUntil>g.run))return null
- const next=runLocations.find(region=>region.min>g.score)
- return next?{name:next.name,points:next.min-g.score}:null
+ const next=runLocations[locationForTime(g.activeRun)+1]
+ return next?{name:next.name,seconds:Math.ceil(next.at-g.activeRun)}:null
 }
 function playForkCue(g,previousDist){
  if(g.classic||g.enemy?.decoy||g.forkSent||g.forkCues<=0||!(g.forkUntil>g.run)||!state.sound||!screenActive()||audio?.state!=='running')return false
@@ -405,13 +406,13 @@ function start(){
  if(shield)state.boosters.shield--
  if(magnet)state.boosters.magnet--
  if(focus)state.boosters.focus--
- game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,enemy:null,enemyHP:0,enemyTier:0,enemyVariant:[0,0,0,0],encounter:0,safeSinceDecoy:0,manualStrike:false,decoyFault:false,kills:0,recordBroken:false,phase:'fly',heroAge:0,manualImpact:false,sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus,dew,beaconUntil:beacon?20:0,clockUntil:clock?25:0,forkUntil:fork?30:0,forkCues:fork?5:0,forkSent:false,compassUntil:compass?35:0}
+ game={score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,enemy:null,enemyHP:0,enemyTier:0,enemyVariant:[0,0,0,0],encounter:0,safeSinceDecoy:0,manualStrike:false,decoyFault:false,kills:0,recordBroken:false,phase:'fly',heroAge:0,manualImpact:false,sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus,dew,beaconUntil:beacon?20:0,clockUntil:clock?25:0,forkUntil:fork?30:0,forkCues:fork?5:0,forkSent:false,activeRun:0,coinPopUntil:0,coinPopCash:0,compassUntil:compass?35:0}
  if(shield||magnet||focus||dew||beacon||clock||fork||compass)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
 function enemyVelocity(kills,seconds){
  // Compress the difficulty clock, not the actual run timer or kill count.
- const elapsed=Math.max(0,seconds)*5
+ const elapsed=Math.max(0,seconds)*MOB_TIME_SCALE
  const warmup=Math.min(1,elapsed/60),killCap=.48+1.62*warmup*warmup*(3-2*warmup)
  const timeGain=14*Math.pow(Math.min(elapsed,180)/180,1.75)+2*(1-Math.exp(-Math.max(0,elapsed-180)/60))
  return 2.625+timeGain+killCap*(1-Math.exp(-kills*1.42/killCap))
@@ -457,6 +458,13 @@ const HERO_ASCENT=.5,HERO_DESCENT=3
 function flight(g){
  const age=g.heroAge%(HERO_ASCENT+HERO_DESCENT)
  return age<HERO_ASCENT?1-(1-age/HERO_ASCENT)**2:1-((age-HERO_ASCENT)/HERO_DESCENT)**2
+}
+function showCoinReward(g,cash){
+ if(!(cash>0))return
+ g.coinPopUntil=g.run+.56;g.coinPopCash=cash
+ if(mode==='play'&&state.sound&&screenActive()){
+  note(1175,.08,'triangle',.10);note(1760,.15,'sine',.09,.055)
+ }
 }
 function impact(manual=true){
  let g=game
@@ -510,7 +518,7 @@ function impact(manual=true){
   g.preciseStreak=perf?g.preciseStreak+1:0
   if(g.skill==='collector'&&g.preciseStreak===3){cash++;g.preciseStreak=0}
   let leveled=gainXP((perf?2:state.hits%4===0?1:0)+(king?12:0))
-  g.score+=pts;g.coins+=cash;state.coins+=cash;const keyRecord=recordKey(),newRecord=g.score>state[keyRecord]&&!g.recordBroken;if(newRecord)g.recordBroken=true;state[keyRecord]=Math.max(state[keyRecord],g.score)
+  g.score+=pts;g.coins+=cash;state.coins+=cash;showCoinReward(g,cash);const keyRecord=recordKey(),newRecord=g.score>state[keyRecord]&&!g.recordBroken;if(newRecord)g.recordBroken=true;state[keyRecord]=Math.max(state[keyRecord],g.score)
   g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts+(leveled?'  Уровень '+state.level+'!':'')+(newRecord?' · РЕКОРД!':'')+(g.questInvite?' · Новый квест!':'')+(g.questBossFound?' · Телевизор ждёт ремонта':'')+(g.summerHatFound?' · Шляпка найдена!':'')
   note(130,.18,'sine',.25,0,42);let key=440*2**(Math.min(12,g.chain)/12)
   note(key,.16,'triangle',.18,.03);if(perf||king)note(key*1.5,.25,'sine',.09,.12)
@@ -532,7 +540,7 @@ function impact(manual=true){
  save()
 }
 function advance(dt,heroDt=dt){
- let g=game;g.heroAge+=heroDt;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt);g.signalTime=Math.max(0,g.signalTime-dt)
+ let g=game;g.heroAge+=heroDt;g.activeRun+=heroDt;g.run+=dt;g.t+=dt;g.pop=Math.max(0,g.pop-dt);g.shake*=Math.exp(-14*dt);g.signalTime=Math.max(0,g.signalTime-dt)
  // Keep particle order for the renderer without allocating an array every tick.
  let survivingSparks=0
  for(const spark of g.sparks){
@@ -559,6 +567,25 @@ function heart(x,y,s,on){
  place(x,y,s)
  paint('M0 13C-42 -12 -8 -22 0 -9C9 -22 41 -12 0 13',on?'#ff3e50':'#30384e',3)
  if(on)oval(-7,-8,4,2,'#ffa5a1',0,ink,-.5);back()
+}
+function enemyDanger(g){return g.enemy?.decoy===true}
+function unlockMeters(g){
+ const here=locationForTime(g.activeRun),region=runLocations[here+1],tier=enemyTiers[g.enemyTier+1],previous=enemyTiers[g.enemyTier]
+ return [
+  region?{name:'Локации',value:clamp((g.activeRun-runLocations[here].at)/(region.at-runLocations[here].at),0,1),detail:region.name+' · '+Math.ceil(region.at-g.activeRun)+' с'}:{name:'Локации',value:1,detail:'Все открыты'},
+  tier?{name:'Мобы',value:clamp((g.score-previous.score)/(tier.score-previous.score),0,1),detail:tier.hp+' HP · '+tier.variants[0].name+' · '+Math.max(0,tier.score-g.score)+' оч.'}:{name:'Мобы',value:1,detail:'Все открыты'}
+ ]
+}
+function drawUnlockMeters(g){
+ const width=Math.min(184,(R-L-22)/2),x=(L+R)/2,y=B-28*Math.max(.8,U),s=Math.max(.72,Math.min(U,1)),gap=7
+ unlockMeters(g).forEach(({name,value,detail},i)=>{
+  const left=x+(i===0?-width-gap/2:gap/2)
+  box(left,y-14*s,width,36*s,7*s,'#101b35e8',1.5,'#778a9e')
+  label(name+' '+Math.floor(value*100)+'%',left+width/2,y-6*s,10*s,white,0,ink,width-8)
+  label(detail,left+width/2,y+5*s,9*s,'#d3e9e6',0,ink,width-8)
+  box(left+5,y+13*s,width-10,4*s,2*s,'#405268')
+  if(value>0)box(left+5,y+13*s,(width-10)*value,4*s,2*s,i===0?'#76e9c0':'#ffcf59')
+ })
 }
 function gameFrame(){
  let g=game,x=W/2,u=Math.min(W/386,(B-T)/625),y=H*.78-15*u,
@@ -587,7 +614,7 @@ function gameFrame(){
  tracker(0,0,scale,0,g.run*1.08,Boolean(g.boss||g.enemy?.tier===3),squish,ready)
  if(g.enemy&&(g.enemy.tier>0||g.enemy.decoy))enemyCrest(0,0,scale,g.enemy)
  back()
- if(g.enemy?.decoy){
+ if(enemyDanger(g)){
   const signX=Math.max(L+24*U,Math.min(R-24*U,hx)),signY=hat-33*U
   place(signX,signY,Math.max(.67,U))
   paint('M0 -17L19 16H-19Z','#fff2aa',3,'#392516')
@@ -614,14 +641,14 @@ function gameFrame(){
  if(clock!==null||nextLocation){
   const infoY=T+(activeEffects(g).length>4?172:145)*q
   if(clock!==null)label('До резкого темпа: '+clock+' с',x,infoY,12*q,'#fff2a9',3*q,ink,W*.86)
-  if(nextLocation)label(nextLocation.name+' · ещё '+nextLocation.points+' оч.',x,infoY+(clock!==null?17*q:0),12*q,'#b8f5ed',3*q,ink,W*.86)
+  if(nextLocation)label(nextLocation.name+' · ещё '+nextLocation.seconds+' с',x,infoY+(clock!==null?17*q:0),12*q,'#b8f5ed',3*q,ink,W*.86)
  }
  roundBtn(R-35*q,T+35*q,'pause',pause,q)
- if(scenery>0)label(runLocations[scenery].name,x,B-19*U,14*U,white,4*U,ink,(R-L)*.48)
+ drawUnlockMeters(g)
  let bot=H*.78+(B-H*.78)*.51
- if(g.enemy?.decoy){
-  label('НЕ БЕЙ · ПРОПУСТИ',x,bot-48*U,22*U,'#fff2aa',5*U,ink,W*.9)
-  label('Удар закончится поражением',x,bot-24*U,14*U,white,3*U,ink,W*.88)
+ if(enemyDanger(g)){
+  label('ОПАСНО · НЕ БЕЙ',x,bot-48*U,22*U,'#fff2aa',5*U,ink,W*.9)
+  label('Пропусти: удар закончится поражением',x,bot-24*U,14*U,white,3*U,ink,W*.88)
  }else if(g.enemy&&g.enemy.tier>0){
   const name=(g.enemy.tier===3?'БОСС · ':g.enemy.tier===2?'МИНИ-БОСС · ':'')+g.enemy.name
   label(name,x,bot-50*U,16*U,g.enemy.color,4*U,ink,W*.88)
@@ -636,8 +663,10 @@ function gameFrame(){
  let w=(ready&&!hit?171:333)*U
  if(txt){box(x-w/2,bot-21*U,w,44*U,21*U,ready&&!hit?'#ccfc4f':'#101b36dc',3*U,ink)
  label(txt,x,bot+2*U,(ready&&!hit?27:18)*U,ready&&!hit?ink:white,0,ink,w-16*U)}
- const next=enemyTiers[g.enemyTier+1]
- if(next&&g.hits>=3&&!g.boss)label('Новый противник с '+next.score+' очков',x,bot+44*U,13*U,white,4*U)
+ if(g.coinPopUntil>g.run){
+  const t=clamp((g.coinPopUntil-g.run)/.56,0,1),cy=fy-50*u-(1-t)*34*u
+  place(x+48*u,cy);fade(Math.min(1,t*3));coin(0,0,10*u);label('+'+g.coinPopCash,22*u,0,18*u,gold,3*u);back()
+ }
 }
 function pause(){if(mode==='play')mode='pause'}
 function home(){mode='menu';game=null}
