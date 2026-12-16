@@ -19,12 +19,12 @@ const upgradeCatalog=[
 ]
 const boosterCatalog=[
  {id:'shield',name:'Споровый щит',description:'Один промах без потери сердца',price:75},
- {id:'magnet',name:'Монетный магнит',description:'Удваивает монеты за 10 поверженных врагов',price:100},
+ {id:'magnet',name:'Монетный магнит',description:'Удваивает монеты за 10 поверженных врагов',price:14},
  {id:'focus',name:'Споровый фокус',description:'Шире окно точного удара на один забег',price:90}
 ]
 // Keep this 0.2 task order to migrate previously saved numeric claim indexes.
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
-const SCORE_VERSION='0.5.1'
+const SCORE_VERSION='0.6.0'
 const saveKey='tipa-gribok-1', legacyXPForLevel=[0,80,200,360,560], xpForLevel=[0,150,400,850,1500],
  state={best:0,classicBest:0,recordVersion:'',runMode:'normal',skill:'none',coins:0,skin:0,owned:[0],sound:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,tutorialDone:false,questStage:'locked',finds:[],upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
 try{
@@ -310,7 +310,12 @@ function start(){
  if(shield||magnet||focus)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
-function enemyVelocity(kills,seconds){return 2.625+14*Math.pow(Math.min(seconds,180)/180,1.75)+2.1*(1-Math.exp(-kills*1.42/2.1))+2*(1-Math.exp(-Math.max(0,seconds-180)/60))}
+function enemyVelocity(kills,seconds){
+ // Keep the initial per-kill slope (1.42), but ease in its ceiling for new runs.
+ const warmup=Math.min(1,Math.max(0,seconds)/60),killCap=.48+1.62*warmup*warmup*(3-2*warmup)
+ const timeGain=14*Math.pow(Math.min(seconds,180)/180,1.75)+2*(1-Math.exp(-Math.max(0,seconds-180)/60))
+ return 2.625+timeGain+killCap*(1-Math.exp(-kills*1.42/killCap))
+}
 function wave(){
  let g=game
  if(g.hits%12===9&&!g.boss)g.boss=3

@@ -180,7 +180,7 @@ assert.ok(Math.abs(perfectRadius()-.385)<1e-9)
 assert.equal(buyBooster('shield'),true)
 assert.equal(buyBooster('magnet'),true)
 assert.equal(buyBooster('focus'),true)
-assert.equal(state.coins,25)
+assert.equal(state.coins,111)
 assert.equal(buyBooster('unknown'),false)
 start()
 assert.equal(game.hp,3)
@@ -190,11 +190,11 @@ assert.equal(game.focus,true)
 assert.deepEqual(JSON.parse(localStorage.getItem(saveKey)).boosters,{shield:0,magnet:0,focus:0})
 assert.ok(Math.abs(perfectRadius()-.465)<1e-9)
 game.dist=0;impact()
-assert.equal(state.coins,27)
+assert.equal(state.coins,113)
 assert.equal(game.magnetKills,9)
 for(let i=0;i<4;i++){game.dist=1;impact()}
 assert.equal(state.hits,5)
-assert.equal(state.coins,31)
+assert.equal(state.coins,117)
 assert.equal(game.magnetKills,5)
 const coinsBeforeBoss=state.coins,killsBeforeBoss=state.kills
 game.boss=3;game.dist=0;impact()
@@ -400,7 +400,7 @@ async function testOfflineUpgrade(){
  assert.equal(skipped,true)
  await dispatch('activate',{})
  assert.equal(claimed,true)
- assert.deepEqual(await caches.keys(),['gribobas-beta-0.5.1'])
+ assert.deepEqual(await caches.keys(),['gribobas-beta-0.6.0'])
  assert.equal(storage.get('tipa-gribok-1'),savedProgress)
  let offlineResponse
  handlers.fetch({
@@ -433,15 +433,45 @@ state.boosters.shield=2;state.runMode='classic';start();assert.equal(game.shield
 `,feature04.context)
 console.log('OK: beta 0.4 movement, live record, tutorial, skills and classic mode')
 
-const priorRelease = makeContext({recordVersion:'0.5.0',best:420,classicBest:180,coins:99,skin:1,owned:[0,1],sound:false,hits:15,kills:15,bosses:3,xp:420,xpVersion:2,questStage:'done',finds:['pager-x10']})
+const priorRelease = makeContext({recordVersion:'0.5.1',best:420,classicBest:180,coins:99,skin:1,owned:[0,1],sound:false,hits:15,kills:15,bosses:3,xp:420,xpVersion:2,questStage:'done',finds:['pager-x10']})
 vm.runInNewContext(runnableScript+`
-assert.equal(state.best,0);assert.equal(state.classicBest,0);assert.equal(state.recordVersion,'0.5.1')
+assert.equal(state.best,0);assert.equal(state.classicBest,0);assert.equal(state.recordVersion,'0.6.0')
 assert.equal(state.coins,99);assert.equal(state.xp,420);assert.equal(state.skin,1);assert.ok(state.owned.includes(1));assert.equal(state.questStage,'done');assert.ok(state.finds.includes('pager-x10'));assert.equal(state.tutorialDone,true)
 start();game.dist=0;impact();assert.ok(state.best>0)
 state.runMode='classic';start();game.dist=0;impact();assert.ok(state.classicBest>0)
 `,priorRelease.context)
 const restored = makeContext(priorRelease.values.get('tipa-gribok-1'))
 vm.runInNewContext(runnableScript+`
-assert.ok(state.best>0);assert.ok(state.classicBest>0);assert.equal(state.recordVersion,'0.5.1')
+assert.ok(state.best>0);assert.ok(state.classicBest>0);assert.equal(state.recordVersion,'0.6.0')
 `,restored.context)
 console.log('OK: both records reset on version change but survive reloads of the same version')
+
+const startupBalance=makeContext({sound:false,coins:13})
+vm.runInNewContext(runnableScript+`
+const windowMs=(kills,seconds)=>2100/enemyVelocity(kills,seconds)
+assert.equal(windowMs(0,0),800)
+assert.ok(windowMs(1,1)>=680&&windowMs(1,1)<=710)
+assert.ok(windowMs(3,3)>=600&&windowMs(3,3)<windowMs(1,1))
+assert.ok(windowMs(20,60)>=300&&windowMs(20,60)<=340)
+assert.ok(windowMs(20,120)<=200)
+for(const kills of [0,10,100]){const ms=windowMs(kills,180);assert.ok(ms>=100&&ms<=150)}
+for(const age of [0,15,30,60])for(let k=0;k<9;k++)assert.ok(enemyVelocity(k+1,age)>enemyVelocity(k,age))
+assert.equal(buyBooster('magnet'),false)
+state.coins=14
+assert.equal(buyBooster('magnet'),true);assert.equal(state.coins,0)
+start()
+for(let i=0;i<9;i++){game.dist=0;impact()}
+game.boss=1;game.dist=0;impact()
+assert.equal(game.magnetKills,0)
+assert.equal(state.coins,28) // 14 underlying coins, 14 extra: perfect play breaks even.
+assert.equal(state.level,1)
+`,startupBalance.context)
+const ordinaryMagnet=makeContext({sound:false,coins:14})
+vm.runInNewContext(runnableScript+`
+assert.equal(buyBooster('magnet'),true);start()
+for(let i=0;i<9;i++){game.dist=1;impact()}
+game.boss=1;game.dist=1;impact()
+assert.equal(game.magnetKills,0)
+assert.equal(state.coins,16) // 8 underlying coins, 8 extra: ordinary play does not profit.
+`,ordinaryMagnet.context)
+console.log('OK: 0.6 accessible first minute, 180s window and bounded magnet payback')
