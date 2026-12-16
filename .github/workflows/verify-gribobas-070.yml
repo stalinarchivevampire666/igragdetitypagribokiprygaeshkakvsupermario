@@ -1,0 +1,45 @@
+name: Verify GRIBOBAS 0.7 preview
+on:
+  pull_request:
+    branches: [beta, 'feature/0.6-balance-preview']
+    paths:
+      - Game/**
+      - Tests/**
+      - .github/workflows/verify-gribobas-070.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: startsWith(github.head_ref, 'feature/0.7-')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test gameplay, visibility, audio and save migration
+        run: node Tests/game.cjs
+      - name: Play the exact offline ZIP
+        env:
+          GRIBOBAS_VERSION: '0.7.0'
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+          python3 Tests/package-local-vibe.py --version 0.7.0
+          unzip -q dist/GRIBOBAS-0.7.0-Local-Vibe.zip -d dist/unpacked
+          node Tests/local-vibe-05.cjs dist/unpacked/index.html dist/screenshots
+          node Tests/local-vibe-browser.cjs dist/unpacked/index.html
+          node Tests/visibility-browser.cjs dist/unpacked/index.html 0.7.0
+          node Tests/soak-browser.cjs dist/unpacked/index.html 0.7.0
+          node Tests/shop-tools-browser.cjs dist/unpacked/index.html dist/screenshots
+          GRIBOBAS_HTML=dist/unpacked/index.html node Tests/run-locations.cjs dist/screenshots
+          cp dist/unpacked/index.html dist/GRIBOBAS-0.7.0-Preview.html
+          (cd dist && sha256sum GRIBOBAS-0.7.0-Local-Vibe.zip GRIBOBAS-0.7.0-Preview.html > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GRIBOBAS-0.7.0-preview
+          path: |
+            dist/GRIBOBAS-0.7.0-Local-Vibe.zip
+            dist/GRIBOBAS-0.7.0-Preview.html
+            dist/SHA256SUMS.txt
+            dist/screenshots/*.png

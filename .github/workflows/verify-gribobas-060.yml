@@ -10,6 +10,7 @@ permissions:
   contents: read
 jobs:
   verify:
+    if: startsWith(github.head_ref, 'feature/0.6-')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
