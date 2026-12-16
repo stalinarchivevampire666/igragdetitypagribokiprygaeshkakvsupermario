@@ -311,9 +311,10 @@ function start(){
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
 function enemyVelocity(kills,seconds){
- // Keep the initial per-kill slope (1.42), but ease in its ceiling for new runs.
- const warmup=Math.min(1,Math.max(0,seconds)/60),killCap=.48+1.62*warmup*warmup*(3-2*warmup)
- const timeGain=14*Math.pow(Math.min(seconds,180)/180,1.75)+2*(1-Math.exp(-Math.max(0,seconds-180)/60))
+ // Compress the difficulty clock, not the actual run timer or kill count.
+ const elapsed=Math.max(0,seconds)*5
+ const warmup=Math.min(1,elapsed/60),killCap=.48+1.62*warmup*warmup*(3-2*warmup)
+ const timeGain=14*Math.pow(Math.min(elapsed,180)/180,1.75)+2*(1-Math.exp(-Math.max(0,elapsed-180)/60))
  return 2.625+timeGain+killCap*(1-Math.exp(-kills*1.42/killCap))
 }
 function wave(){

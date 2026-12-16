@@ -450,11 +450,19 @@ const startupBalance=makeContext({sound:false,coins:13})
 vm.runInNewContext(runnableScript+`
 const windowMs=(kills,seconds)=>2100/enemyVelocity(kills,seconds)
 assert.equal(windowMs(0,0),800)
-assert.ok(windowMs(1,1)>=680&&windowMs(1,1)<=710)
-assert.ok(windowMs(3,3)>=600&&windowMs(3,3)<windowMs(1,1))
-assert.ok(windowMs(20,60)>=300&&windowMs(20,60)<=340)
-assert.ok(windowMs(20,120)<=200)
-for(const kills of [0,10,100]){const ms=windowMs(kills,180);assert.ok(ms>=100&&ms<=150)}
+assert.ok(windowMs(1,1)>=665&&windowMs(1,1)<=675)
+assert.ok(windowMs(3,3)>=590&&windowMs(3,3)<=600)
+assert.ok(windowMs(20,12)>=300&&windowMs(20,12)<=320)
+assert.ok(windowMs(20,24)>=175&&windowMs(20,24)<=190)
+const formerVelocity=(kills,t)=>{const a=Math.min(1,t/60),cap=.48+1.62*a*a*(3-2*a);return 2.625+14*(Math.min(t,180)/180)**1.75+2*(1-Math.exp(-Math.max(0,t-180)/60))+cap*(1-Math.exp(-kills*1.42/cap))}
+for(const elapsed of [0,1,3,6,12,24,36,60,180,3600]){
+ for(const kills of [0,1,3,10,20,50,100]){
+  const ms=windowMs(kills,elapsed)
+  assert.ok(Math.abs(ms-2100/formerVelocity(kills,elapsed*5))<.0001)
+  assert.ok(ms>=100)
+  if(elapsed===36)assert.ok(ms>=112&&ms<=127)
+ }
+}
 for(const age of [0,15,30,60])for(let k=0;k<9;k++)assert.ok(enemyVelocity(k+1,age)>enemyVelocity(k,age))
 assert.equal(buyBooster('magnet'),false)
 state.coins=14
@@ -474,4 +482,4 @@ game.boss=1;game.dist=1;impact()
 assert.equal(game.magnetKills,0)
 assert.equal(state.coins,16) // 8 underlying coins, 8 extra: ordinary play does not profit.
 `,ordinaryMagnet.context)
-console.log('OK: 0.6 accessible first minute, 180s window and bounded magnet payback')
+console.log('OK: 0.6 five-times difficulty clock, 36s window, floor and magnet payback')
