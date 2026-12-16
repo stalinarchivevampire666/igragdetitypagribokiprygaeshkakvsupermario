@@ -28,6 +28,7 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.58.2
           npx playwright install --with-deps chromium
           GRIBOBAS_VERSION=0.6.0 node Tests/local-vibe-05.cjs dist/unpacked/index.html
+          node Tests/local-vibe-browser.cjs dist/unpacked/index.html
       - name: Verify the uploaded ZIP before publishing
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,5 +63,6 @@ jobs:
           cmp "$zip" "dist/redownload/$asset"
           unzip -q "dist/redownload/$asset" -d dist/redownload/unpacked
           GRIBOBAS_VERSION=0.6.0 node Tests/local-vibe-05.cjs dist/redownload/unpacked/index.html
+          node Tests/local-vibe-browser.cjs dist/redownload/unpacked/index.html
           gh release edit "$tag" --draft=false --latest
           gh release view "$tag" --json isDraft,isPrerelease,tagName,url
