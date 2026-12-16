@@ -873,7 +873,7 @@ function panel(){
   tag(state.finds.length+' / '+collectionEntries.length+' находки',157,15,gold)
   btn(198,'В меню',home)
  }
- if(!['pause','over'].includes(mode))roundBtn(x+153*s,y-213*s,'×',home,s)
+ if(!['pause','over'].includes(mode))roundBtn(x+153*s,y-213*s,'×',mode==='settings'?closeSettings:home,s)
 }
 function replayFrame(){
  ctx.fillStyle='#06142ce8';ctx.fillRect(0,0,W,H)
