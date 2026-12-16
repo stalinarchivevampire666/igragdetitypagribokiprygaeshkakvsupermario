@@ -21,18 +21,19 @@ const {chromium}=require('playwright')
    const photo=async name=>{if(output&&width===390)await page.screenshot({path:path.join(output,'v'+version+'-'+name+'.png')})}
    await page.keyboard.press('Space')
    if (['0.6.0','0.7.0'].includes(process.env.GRIBOBAS_VERSION)) {
-    const pace = await page.evaluate(()=>{
+    const gate=version==='0.7.0'?72:36
+    const pace = await page.evaluate(gate=>{
      start()
      const initial=2100/game.velocity
-     game.run=36;game.kills=50;wave()
-     const at36=2100/game.velocity
+     game.run=gate;game.kills=50;wave()
+     const atGate=2100/game.velocity
      game.dist=0;impact();const old=game.dist;advance(.1)
      const moving=game.dist<old
      game.run=3600;game.kills=100;wave()
-     return {initial,at36,moving,late:2100/game.velocity}
-    })
+     return {initial,atGate,moving,late:2100/game.velocity}
+    },gate)
     assert.deepEqual({initial:pace.initial,moving:pace.moving},{initial:800,moving:true})
-    assert.ok(pace.at36>=112&&pace.at36<=127)
+    assert.ok(pace.atGate>=112&&pace.atGate<=127)
     assert.ok(pace.late>=100&&pace.late<=103)
     console.log(version+' actual packaged pacing',width+'x'+height,JSON.stringify(pace))
     await page.evaluate(()=>{localStorage.removeItem(saveKey);home()})

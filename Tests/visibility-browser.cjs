@@ -26,7 +26,7 @@ await p.touchscreen.tap(30,250);row=await p.evaluate(()=>({mode,phase:game.phase
 await p.evaluate(async()=>{state.sound=true;mode='play';game.phase='fly';});await p.keyboard.press('Space');await p.evaluate(async()=>{if(audio?.state==='suspended')await audio.resume();});const audio1=await p.evaluate(()=>qaAudio);
 await p.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));});
 row=await p.evaluate(()=>({mode,audio:qaAudio}));check('pagehide pauses and requests audio suspension',row.mode==='pause'&&row.audio.suspend>audio1.suspend,row);
-const windows=await p.evaluate(()=>[2100/enemyVelocity(0,0),2100/enemyVelocity(0,36),2100/enemyVelocity(50,36),2100/enemyVelocity(50,600)]);check('36-second gate and floor',windows[0]===800&&windows.slice(1,3).every(x=>x>=100&&x<=150)&&windows[3]>=100,windows);
+const windows=await p.evaluate(()=>[2100/enemyVelocity(0,0),2100/enemyVelocity(0,72),2100/enemyVelocity(50,72),2100/enemyVelocity(50,600)]);check('72-second gate and floor',windows[0]===800&&windows.slice(1,3).every(x=>x>=100&&x<=150)&&windows[3]>=100,windows);
 await p.evaluate(()=>localStorage.setItem('tipa-gribok-1',JSON.stringify({recordVersion:'0.6.0',best:246,classicBest:135,coins:17,xp:420,xpVersion:2,level:3,bosses:2,hits:31,runMode:'classic',questStage:'boss',finds:['pager-x10'],owned:[0,2],skin:2,tutorialDone:true,sound:false})));
 await p.reload();
 const migration=await p.evaluate(()=>({version:state.recordVersion,best:state.best,classic:state.classicBest,coins:state.coins,xp:state.xp,level:state.level,quest:state.questStage,finds:state.finds,owned:state.owned,mode:state.runMode,muted:!state.sound}));

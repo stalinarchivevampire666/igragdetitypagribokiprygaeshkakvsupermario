@@ -676,6 +676,8 @@ vm.runInNewContext(runnableScript+`
 start();game.activeRun=30;game.score=175
 assert.equal(unlockMeters(game)[0].value,.5);assert.equal(unlockMeters(game)[1].value,.5)
 game.activeRun=180;game.enemyTier=3;assert.deepEqual(Array.from(unlockMeters(game),m=>m.value),[1,1])
+assert.equal(dangerFlash(0,true),1);assert.equal(dangerFlash(.3125,true),1)
+assert.ok(dangerFlash(0,false)>.9&&dangerFlash(.3125,false)<.25)
 assert.equal(enemyDanger({enemy:{decoy:true}}),true);assert.equal(enemyDanger({enemy:{tier:3}}),false)
 game.enemy={hp:2,tier:1};game.enemyHP=2;game.boss=0
 let soundCalls=0;note=()=>{soundCalls++};state.sound=true
