@@ -35,14 +35,14 @@ for name in ('i18n.js', 'art.js', 'forest.js', 'game.js'):
 html, count = re.subn(r'<script>\s*if \("serviceWorker" in navigator[\s\S]*?</script>', '', html)
 assert count == 1
 badge = f'''<span id="build-version" style="position:fixed;z-index:20;right:12px;bottom:calc(2px + env(safe-area-inset-bottom));padding:0 5px;border-radius:6px;background:#102137;color:#fff;font:11px/14px system-ui;pointer-events:none">v{version}</span>'''
-html = html.replace('</body>', badge + '</body>')
+assert html.count('</canvas>') == 1
+html = html.replace('</canvas>', '</canvas>' + badge)
 assert not re.search(r'<script\b[^>]*\bsrc\s*=', html, re.I), 'external script in offline package'
 assert 'serviceWorker' not in html and 'id="build-version"' in html
 license_text = (game / 'OFL.txt').read_text(encoding='utf-8')
 assert '-->' not in license_text
 html = html.replace('</head>', f'<!-- Nunito\n{license_text}\n-->\n</head>')
-save_note = ('Рекорды и прогресс сохраняются в том же хранилище при обновлении с 1.0.0.'
-             if version == '1.0.1' else 'Сохранения доступны только в том же хранилище.')
+save_note = 'Сохранения доступны только в том же хранилище.'
 readme = f'''ГРИБОБАС {version}
 Импортируйте index.html в HTML Local Library. Откройте игру и нажмите «Играть».
 {save_note}
