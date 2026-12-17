@@ -1,0 +1,33 @@
+name: Verify public release save upgrade
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - Tests/release-save-browser.cjs
+      - .github/workflows/verify-release-save.yml
+permissions:
+  contents: read
+jobs:
+  same-origin-save:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - name: Fetch immutable public HTML fixtures
+        env:
+          RELEASE_ASSETS: https://github.com/stalinarchivevampire666/igragdetitypagribokiprygaeshkakvsupermario/releases/download
+        run: |
+          set -euo pipefail
+          for version in 0.6.0 0.7.0; do
+            curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+              "$RELEASE_ASSETS/v$version/GRIBOBAS-$version-Local-Vibe.html" --output "$RUNNER_TEMP/gribobas-$version.html"
+          done
+      - name: Play the verified releases and exercise shared save storage
+        run: node Tests/release-save-browser.cjs "$RUNNER_TEMP/gribobas-0.6.0.html" "$RUNNER_TEMP/gribobas-0.7.0.html"
