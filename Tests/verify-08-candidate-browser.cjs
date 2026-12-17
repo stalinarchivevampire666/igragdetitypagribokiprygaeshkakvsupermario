@@ -25,6 +25,7 @@ async function test(browser, url, viewport) {
     await page.goto(url)
     assert.equal(await page.locator('#build-version').textContent(), 'v1.0.0')
     assert.match(await page.locator('#game').getAttribute('aria-label'), /Лесная аркада/)
+    assert.equal(await page.evaluate(() => letters.length), 'ГРИБОБАС'.length)
     await page.waitForFunction(() => __candidatePainted.has('лесная аркада') &&
       __candidatePainted.has('один прыжок решает всё') &&
       typeof zones !== 'undefined' && zones.some(zone => zone.act === start))
@@ -46,7 +47,7 @@ async function main() {
   assert(process.argv[2], 'Usage: node verify-08-candidate-browser.cjs extracted/index.html')
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
   try {
-    for (const [width, height] of [[390, 844], [844, 390]]) {
+    for (const [width, height] of [[375, 667], [390, 844], [844, 390]]) {
       await test(browser, pathToFileURL(process.argv[2]).href, { width, height })
     }
   } finally { await browser.close() }
