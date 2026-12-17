@@ -1,0 +1,95 @@
+name: Verify GRIBOBAS RC1 offline and on iPhone simulator
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  gameplay:
+    if: github.head_ref == 'release/1.0.0-rc1' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Verify Release build, version and privacy manifest
+        run: bash Tests/ios-preflight.sh
+      - name: Choose an available large iPhone
+        id: sim
+        run: |
+          xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          matches = [d for runtime, entries in devices.items() if ".iOS-" in runtime
+                     for d in entries if d.get("isAvailable") and d["name"] in
+                     ("iPhone 17 Pro Max", "iPhone 16 Pro Max", "iPhone 15 Pro Max")]
+          if not matches:
+              sys.exit("No supported iPhone simulator runtime")
+          priority = ("iPhone 17 Pro Max", "iPhone 16 Pro Max", "iPhone 15 Pro Max")
+          match = min(matches, key=lambda x: priority.index(x["name"]))
+          print("udid=" + match["udid"])
+          print("model=" + match["name"])
+          ' >> "$GITHUB_OUTPUT"
+      - name: Start an actual run using a Simulator touch
+        env:
+          SIM_UUID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$SIM_UUID" -b
+          xcrun simctl status_bar "$SIM_UUID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
+          grep -Fq 'игра где ты типа грибок' Game/forest.js
+          grep -Fq 'и прыгаешь как супермарио' Game/forest.js
+          xcodebuild -project TipaGribok.xcodeproj -scheme GameplayCapture \
+            -configuration Debug -destination "id=$SIM_UUID" -parallel-testing-enabled NO \
+            -derivedDataPath "$RUNNER_TEMP/derived" -resultBundlePath "$RUNNER_TEMP/gameplay.xcresult" \
+            CODE_SIGNING_ALLOWED=NO test
+          app="$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/TipaGribok.app"
+          for file in index.html art.js forest.js game.js bold.ttf OFL.txt icon.png manifest.webmanifest service-worker.js; do
+            cmp "Game/$file" "$app/Game/$file"
+          done
+      - name: Export named XCTest screenshots as unchanged-size RGB PNGs
+        env:
+          SIM_MODEL: ${{ steps.sim.outputs.model }}
+        run: |
+          set -euo pipefail
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/gameplay.xcresult" --output-path "$RUNNER_TEMP/shots"
+          bash AppStore/Drafts/0.8/export-gameplay-shots.sh "$RUNNER_TEMP/shots" capture
+          printf 'commit=%s\nmodel=%s\nsource=XCUIScreen, UI touch only\nscene=opening run (visual review required)\n' \
+              "$(git rev-parse HEAD)" "$SIM_MODEL" > capture/provenance.txt
+          xcodebuild -version >> capture/provenance.txt
+          (cd capture && shasum -a 256 01-menu.png 02-opening-run.png > SHA256SUMS)
+          cat capture/provenance.txt capture/SHA256SUMS
+          test -s capture/01-menu.png && test -s capture/02-opening-run.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GRIBOBAS-RC1-simulator
+          path: capture/
+          retention-days: 7
+  offline-package:
+    if: github.head_ref == 'release/1.0.0-rc1' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Verify migration and offline gameplay
+        run: bash Tests/release-check.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GRIBOBAS-RC1-offline
+          retention-days: 7
+          path: |
+            dist/*.zip
+            dist/*.html
+            dist/SHA256SUMS.txt

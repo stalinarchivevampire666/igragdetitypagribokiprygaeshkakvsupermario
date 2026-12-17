@@ -1,9 +1,9 @@
 {
   "id": "./",
-  "name": "ГРИБОБАС 0.4",
-  "short_name": "ГРИБОБАС",
-  "description": "ГРИБОБАС 0.4 — навыки, рекорды и ускоряющиеся гномы",
-  "lang": "ru",
+  "name": "GRIBOBAS",
+  "short_name": "GRIBOBAS",
+  "description": "A colorful one-touch mushroom arcade game",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

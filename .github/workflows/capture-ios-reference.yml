@@ -1,0 +1,73 @@
+name: Capture GRIBOBAS on iPhone simulator
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/capture-ios-reference.yml'
+      - 'AppStore/Drafts/0.8/**'
+      - 'Game/**'
+      - 'TipaGribok.xcodeproj/**'
+permissions:
+  contents: read
+jobs:
+  native-capture:
+    if: github.head_ref == 'feature/0.8-native-capture' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Choose an available large iPhone
+        id: sim
+        run: |
+          xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          matches = [d for runtime, entries in devices.items() if ".iOS-" in runtime
+                     for d in entries if d.get("isAvailable") and d["name"] in
+                     ("iPhone 17 Pro Max", "iPhone 16 Pro Max", "iPhone 15 Pro Max")]
+          if not matches:
+              sys.exit("No supported iPhone simulator runtime")
+          priority = ("iPhone 17 Pro Max", "iPhone 16 Pro Max", "iPhone 15 Pro Max")
+          match = min(matches, key=lambda x: priority.index(x["name"]))
+          print("udid=" + match["udid"])
+          print("model=" + match["name"])
+          ' >> "$GITHUB_OUTPUT"
+      - name: Boot, build unsigned, launch and capture
+        env:
+          SIM_UUID: ${{ steps.sim.outputs.udid }}
+          SIM_MODEL: ${{ steps.sim.outputs.model }}
+        run: |
+          set -euo pipefail
+          capture="AppStore/Drafts/0.8/capture-sim.sh"
+          xcrun simctl bootstatus "$SIM_UUID" -b
+          bash "$capture" preflight "$SIM_UUID"
+          bash "$capture" build "$SIM_UUID" "$PWD"
+          sleep 5
+          xcrun simctl spawn "$SIM_UUID" launchctl list |
+            grep -F 'UIKitApplication:com.stalinarchivevampire666.tipagribok'
+          bash "$capture" shot "$SIM_UUID" capture/01-launch.png
+          python3 -c '
+          import struct
+          with open("capture/01-launch.png", "rb") as f:
+              header = f.read(29)
+          assert header[:8] == b"\x89PNG\r\n\x1a\n" and header[12:16] == b"IHDR"
+          w, h, depth, color = struct.unpack(">IIBB", header[16:26])
+          assert (w, h) in {(1260,2736),(1290,2796),(1320,2868),(1284,2778),(1242,2688)}, (w,h)
+          assert (depth, color) == (8,2), (depth,color)
+          print(f"PNG: {w} x {h}, RGB 8-bit")
+          '
+          printf 'commit=%s\nmodel=%s\nsource=simctl\nscene=launch (visual review required)\n' \
+            "$(git rev-parse HEAD)" "$SIM_MODEL" > capture/provenance.txt
+          xcodebuild -version >> capture/provenance.txt
+          (cd capture && shasum -a 256 01-launch.png > SHA256SUMS)
+          printf 'Native launch reference — %s. Visual review still required.\n' "$SIM_MODEL" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload native reference and provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: gribobas-native-launch
+          path: capture/
+          if-no-files-found: error
+          retention-days: 14

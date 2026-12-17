@@ -7,3 +7,6 @@ xcuserdata/
 *.p12
 *.mobileprovision
 build/
+
+dist/
+node_modules/

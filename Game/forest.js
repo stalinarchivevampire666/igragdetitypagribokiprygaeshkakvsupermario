@@ -83,37 +83,46 @@ const letters=[
 'M-31 -32L-7 -33L-9 3Q7 -16 8 -33L31 -33L31 35L10 36L9 24Q-36 62 -31 -2Z',
 'M27 -56L28 -34Q-8 -36 -11 -17C46 -49 48 43 -2 37Q-38 37 -31 -17Q-30 -56 27 -56ZM-10 5C-10 21 9 21 9 5C9 -10 -10 -10 -10 5Z',
 'M1 -36C46 -36 44 38 0 37C-45 38 -44 -36 1 -36ZM-9 0C-9 21 10 20 9 0C10 -20 -10 -20 -9 0Z',
-'M-31 -33L-8 -34L-7 -8L-3 -9L10 -35L34 -31L16 -2L36 31L10 37L-4 11L-8 12L-7 35L-30 35Z']
+'M27 -56L28 -34Q-8 -36 -11 -17C46 -49 48 43 -2 37Q-38 37 -31 -17Q-30 -56 27 -56ZM-10 5C-10 21 9 21 9 5C9 -10 -10 -10 -10 5Z',
+'M-34 34L-15 -34L14 -36L35 33L10 37L7 24L-7 24L-10 37ZM-5 5L5 5L0 -16Z',
+'M31 -27L20 -6Q-8 -23 -9 1Q-9 22 21 6L33 27C9 48 -34 39 -33 0Q-32 -52 31 -27Z']
 function logo(x,y,s){
  place(x,y,s,-.048)
- label('игра, где ты типа',0,-76,32,white,8,ink)
+ // Keep the author's exact wording and order. Only change with explicit approval.
+ // ГРИБОБАС fits the original title width at all menu sizes.
+ place(0,-42,.75,0,.89)
  for(let layer=0;layer<4;layer++)letters.forEach((d,i)=>{
-   let v=i-2.5
-   place(v*66,-2+v*v*2+[0,3,-2,2,-2,0][i]+[9,7,0,0][layer],1,v*.065)
+   let v=i-(letters.length-1)/2
+   place(v*66,-2+v*v*1.25+[0,3,-2,2,-2,2,0,-1][i]+[9,7,0,0][layer],1,v*.05)
    if(layer<3)paint(d,[ink,'#bb4823',ink][layer],[19,10,10][layer],[ink,'#ba4824',ink][layer])
    else {
     let c=grad(-36,33,'#fff990','#ffdf35','#ffb10c')
     ctx.fillStyle=c;ctx.fill(path(d),'evenodd')
     ctx.strokeStyle='#ffcb22';ctx.lineWidth=2;ctx.stroke(path(d))
-    if(i!==3&&i!==4)line(-24,-25,-16,-26,'#fffdda',4)
-    else oval(i===3?-19:-13,i===3?-31:-23,6,3,'#fffdda',0,ink,-.67)
+    if(i<3)line(-24,-25,-16,-26,'#fffdda',4)
+    else if(i===6)line(-10,-26,-4,-27,'#fffdda',4)
+    else if(i===3||i===5)oval(-19,-31,6,3,'#fffdda',0,ink,-.67)
+    else oval(-13,-23,6,3,'#fffdda',0,ink,-.67)
    }
    back()
  })
- label('и прыгаешь как в супермарио',0,83,25,white,8,ink,396)
+ back()
+ const FT=window.T||((key,fallback)=>fallback||key)
+ label(FT('subtitle1','mushroom game'),0,32,27,white,8,ink,343)
+ label(FT('subtitle2','jump like in super mario'),0,66,26,white,8,ink,391)
  for(let i of [-1,1]){
-   star(i*164,-68,17,gold,.24,3.8,ink)
-   star(i*188,-89,7,white)
+   star(i*174,28,12,gold,.24,3.8,ink)
+   star(i*190,12,6,white)
  }
  back()
 }
 
 // Active run time selects scenery only. These boundaries are shared by both modes.
 const runLocations=[
- {at:0,name:'Лес'},
- {at:60,name:'Стеклянная топь'},
- {at:120,name:'Станция «Янтарь»'},
- {at:180,name:'Споровые гроты'}
+ {at:0,name:window.T?.('location_forest','Forest')||'Forest'},
+ {at:30,name:window.T?.('location_marsh','Glass Marsh')||'Glass Marsh'},
+ {at:60,name:window.T?.('location_station','Amber Station')||'Amber Station'},
+ {at:90,name:window.T?.('location_caves','Spore Grottos')||'Spore Grottos'}
 ]
 function locationForTime(seconds){
  for(let i=runLocations.length-1;i>0;i--)if(seconds>=runLocations[i].at)return i

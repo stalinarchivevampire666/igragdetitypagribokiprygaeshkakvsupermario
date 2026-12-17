@@ -33,4 +33,4 @@
 - Цитаты, фотографии и чужая музыка не входят в этот черновик. Добавлять только после проверки прав.
 - Для внешнего TestFlight подготовить описание теста, контакт и шаги для проверки; [отдельно пройти TestFlight App Review](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/) там, где он требуется.
 
-В `AppStore/ru-RU/description.txt` есть прежняя версия с чужими отсылками. Она не одобрена к публикации: проверить права или взять оригинальный текст из этого черновика. Перед архивированием сверить [актуальные требования Apple к Xcode и SDK](https://developer.apple.com/support/upcoming-requirements/). Текущий CI проверяет сборку для симулятора без подписи, а не пригодность к TestFlight.
+Для RC1 использовать [актуальное описание](../AppStore/ru-RU/description.txt). Перед архивированием сверить [актуальные требования Apple к Xcode и SDK](https://developer.apple.com/support/upcoming-requirements/). Текущий CI проверяет сборку для симулятора без подписи, а не пригодность к TestFlight.

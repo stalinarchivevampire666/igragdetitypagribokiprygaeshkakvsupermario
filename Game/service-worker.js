@@ -1,9 +1,11 @@
-const CACHE_NAME = "gribobas-0.7.0-release";
+const CACHE_NAME = "gribobas-1.0.0-gold";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon.png",
+  "./bold.ttf",
+  "./i18n.js",
   "./art.js",
   "./forest.js",
   "./game.js"
@@ -38,6 +40,10 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(event.request)
       .then(async (response) => {
+        if (response.status >= 500) {
+          const cached = await caches.match(event.request);
+          if (cached) return cached;
+        }
         if (response.ok && response.type === "basic") {
           try {
             const cache = await caches.open(CACHE_NAME);

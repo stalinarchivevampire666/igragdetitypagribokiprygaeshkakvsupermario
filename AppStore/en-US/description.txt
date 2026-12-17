@@ -1,0 +1,11 @@
+GRIBOBAS is a fast, colorful arcade game about a mushroom with a stubborn desire to jump.
+
+Tap at the right moment, chain perfect hits, defeat bosses, collect hats, complete quests, and unlock upgrades. Start in English by default and switch the in-game language at any time.
+
+Features:
+- Simple one-touch controls
+- Combo, score, and record systems
+- Shops, hats, upgrades, and boosters
+- Quests, collections, skills, and bosses
+- Four changing locations
+- Automatic saves and offline PWA support

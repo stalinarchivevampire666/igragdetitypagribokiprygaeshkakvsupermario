@@ -53,7 +53,42 @@ const summerHatSkin=caps.length
 caps.push(['Лето 2006',0,'#e5f4ff','#9be6ef','#5c53bd','#fff1a7','#fa79c3'])
 const waveHatSkin=caps.length
 caps.push(['Пойманная волна',0,'#9bffe4','#4ed2d3','#16647b','#fff49a','#f483b1'])
-const isCollectibleHat=i=>i===summerHatSkin||i===waveHatSkin
+const levelHatStart=caps.length
+caps.push(
+ ['Светлячок',0,'#8bf4ac','#127c6b','#103846','#fbee63','#fb8d2a'],
+ ['Громобой',0,'#71c9fc','#343cb2','#201759','#ffe855','#ff732d'],
+ ['Полярное сияние',0,'#8973f5','#392681','#170c48','#6ff9e1','#2387d1'],
+ ['Лесной король',0,'#ff7583','#b31645','#540c32','#ffdd62','#e56b12']
+)
+const hatLevels=[2,10,25,50]
+const hatLevel=i=>hatLevels[i-levelHatStart]||0
+const isCollectibleHat=i=>i===summerHatSkin||i===waveHatSkin||hatLevel(i)>0
+function drawLevelHat(level,t){
+  if(level===2){
+    for(const [x,y] of [[-83,-22],[-52,-55],[-16,-88],[10,-39],[48,-69],[75,-31]]){
+      const r=7+2*sin(t*3+x)
+      glow(x,y,3*r,'#ffea49cf')
+      oval(x,y,r,r,'#fffc97',2,'#fffde3')
+      oval(x-5,y-9,6,3,'#c5fff6',0,ink,.6);oval(x+5,y-9,6,3,'#c5fff6',0,ink,-.6)
+    }
+  }else if(level===3){
+    for(const x of [-75,-40,40,75])line(x,-80,x*.85,-14,'#619dfe',6)
+    paint('M-4 -110L-34 -55H-9L-21 -15L35 -76H8L30 -110Z',gold,5,ink)
+    paint('M-1 -103L-23 -62H-8L14 -103Z',white)
+  }else if(level===4){
+    for(const [dy,c] of [[0,'#50e3bb'],[12,'#80fff3'],[24,'#db8dff']]){
+      place(0,dy+3*sin(t*2+dy))
+      paint('M-114 -61Q-72 -94 -37 -70T28 -75T112 -53',null,10,c);back()
+    }
+    for(const [x,y] of [[-77,-29],[-31,-97],[14,-36],[42,-59],[76,-29]])star(x,y,8+2*sin(t*3+x),white,.2,0,ink,4,.3)
+  }else if(level===5){
+    paint('M-115 -6Q-9 -51 116 -14',null,11,gold)
+    paint('M-46 -84L-21 -65L0 -101L21 -65L46 -84L34 -40H-34Z',gold,5,ink)
+    for(const x of [-46,0,46])oval(x,x===0?-101:-84,6,6,'#fff183',3,ink)
+    paint('M0 -76L11 -61L0 -48L-11 -61Z','#45f4e6',3,ink)
+    for(const x of [-73,73])star(x,-48,14,white,t*.7,0,ink,4,.32)
+  }
+}
 function boot(x,y,a,s=1){
   place(x,y,s,a)
   paint('M-14 -14Q1 -22 13 -12L14 0C39 0 42 27 22 30L-11 30Q-20 27 -17 13Z','#362039',5)
@@ -104,7 +139,8 @@ function hero(x,y,s,a,t,skin=0,squash=1,face=0){
   place()
   ctx.clip(paint(cap,grad(-116,8,light,red,red,shade)))
   paint('M-103 -18Q-84 -4 -63 -13Q-31 -26 27 -29Q88 -32 88 -73L124 -23L116 39L-120 44Z',shade+'88')
-  if(skin===summerHatSkin){
+  if(hatLevel(skin))drawLevelHat(skin-levelHatStart+2,t)
+  else if(skin===summerHatSkin){
     for(const [y,c] of [[-106,'#ff6396'],[-89,'#ffcc54'],[-72,'#79e59a'],[-55,'#66d8ff']])
       paint(`M-92 ${y+12}Q-30 ${y-25} 79 ${y+5}`,null,8,c)
     oval(-3,-66,31,31,'#eff7ff',3,'#6354b0')
@@ -225,5 +261,158 @@ function enemyCrest(x,y,s,enemy){
   paint('M-65 13L-57 -41L-35 -57L-13 -24Q16 -25 34 -63L58 -50L68 14Z',c,7)
   paint('M9 -32C-15 -45 -23 -15 -7 -5C9 5 23 -12 21 -23C15 -10 5 -15 9 -32Z','#f6f6c4',3)
  }
+ back()
+}
+
+// Menu illustrations share the same canvas, actors and palette as a run.
+function menuHeading(title){
+  for(const side of [-1,1]){
+    place(130*side,-202,side,0,1)
+    leaf(-4,1,.62,.22);leaf(1,0,.56,1.02,'#cff452','#71bf33')
+    paint('M-25 -9L31 -9L21 5L30 21L-20 18Z','#e86b29',3)
+    back()
+  }
+  box(-135,-232,270,57,25,'#843832',4)
+  box(-135,-236,270,55,24,grad(-235,-180,'#fff688','#ffca32','#ff9827'),4)
+  box(-130,-231,260,44,20,null,2,'#ffec87')
+  for(const side of [-1,1])star(115*side,-208,8,'#fffbd9',.2,1.5,'#c06612')
+  label(title,0,-205,28,'#ffefa0',0,ink,205)
+  label(title,0,-208,28,ink,0,ink,205)
+}
+function menuIcon(id,x,y,scale=1){
+  place(x,y,scale)
+  if(id==='lock'){
+    box(-8,-15,16,19,8,null,5,ink);box(-8,-15,16,19,8,null,2.6,'#b3e4ee')
+    box(-13,-5,26,20,5,gold,2.6);oval(0,3,3,3,ink);line(0,3,0,9,ink,3)
+  }else if(id==='pager'){
+    box(-17,-12,34,24,5,'#6b75bb',2.4)
+    box(-13,-8,26,11,2,'#b1fd93',1.8);line(-9,-3,6,-3,'#377b62',2)
+    oval(9,7,2,2,gold);oval(2,7,2,2,'#ff7258')
+  }else if(id==='heart')heart(0,0,.85,true)
+  else if(id==='none')icon('skin')
+  else icon(id)
+  back()
+}
+function menuScene(x,y,s,kind,t,skin=0){
+  place(x,y,s)
+  const dusk=['compass','fork','beacon','quest','clock','trail'].includes(kind)
+  box(-151,-55,302,114,20,'#081e35',3)
+  const frame=box(-151,-58,302,112,20,dusk?grad(-58,54,'#273778','#764ba1','#f89c79'):grad(-58,54,'#16899d','#76dcd0','#d3f795'))
+  place();ctx.clip(frame)
+  const sunX=dusk?88:-89
+  glow(sunX,-29,51,'#fff7b2ac');oval(sunX,-29,15,15,dusk?'#ffebc5':'#fff890')
+  if(dusk)oval(sunX-6,-33,13,13,'#49448b')
+  for(let i=0;i<11;i++){
+    const dx=i*29-145,dy=11+14*sin(i*3.7)
+    oval(dx,dy+25,34,33,dusk?'#453579':'#36ad86')
+    place(dx,dy,.55+.23*cos(i*2))
+    paint('M-5 50V0L-26 7L-10 -14L-19 -9L0 -47L19 -9L11 -14L27 7L5 0V50Z',dusk?'#32265e':'#16796c')
+    back()
+    star(dx,-33+10*sin(i*7+t),2.7+sin(t*3+i),white,.18)
+  }
+  oval(0,80,265,54,dusk?'#272456':'#116059')
+  oval(0,74,222,48,dusk?'#8a6cd4':'#81d943',2,dusk?'#dca0fc':'#dfff7a')
+  for(const side of [-1,1]){
+    place(side*107,51,side,0,1)
+    for(let i=0;i<5;i++)leaf(i*9,2,.37+i*.065,-.95+i*.38,dusk?'#7076c7':'#47b568',dusk?'#434589':'#0a7960')
+    back()
+  }
+  oval(0,37,62,7,'#162a4355')
+  const bob=sin(t*3)*3,phase=(t%2.6)/2.6
+  if(kind==='hat'){
+    glow(0,-5,69,'#fffcaeac')
+    hero(0,9+bob,.37,.09*sin(t*3),t,skin)
+    for(const side of [-1,1])star(55*side,-10+side*bob,7+side*sin(t*4)*2,'#fff98b',.15,1,ink)
+  }else if(kind==='how'||kind==='precision'||kind==='focus'||kind==='trail'||kind==='beacon'){
+    const travel=clamp((phase-.08)/.55,0,1),impact=clamp((phase-.58)/.1,0,1)
+    const jump=phase<.58?0:phase<.68?impact*impact:1-clamp((phase-.68)/.25,0,1)
+    const targetX=82*(1-travel),squish=sin(PI*clamp((phase-.68)/.18,0,1))
+    tracker(targetX,-2+squish*12,.21,0,t,false,squish)
+    const r=kind==='focus'||kind==='precision'?28:19
+    oval(0,0,r,4,'#fff17a77',2.5,'#fff799')
+    if(kind==='beacon')glow(0,-2,31,'#fff072df')
+    if(targetX<r&&phase<.68){
+      glow(0,0,27,'#fff988cf')
+      label('ЖМИ!',-60,-14,18,'#fff794',4)
+      paint('M-30 -15L-20 -9L-30 -4Z',gold,2)
+    }
+    hero(0,-26+17*jump,.185,-.09,t,skin)
+    if(phase>.68&&phase<.96)label('+25',-52,-13-55*(phase-.68),23,gold,4)
+    if(kind!=='how')menuIcon(kind,-85,20,1.05)
+  }else if(kind==='quest'){
+    line(-20,-48,0,-32,ink,4);line(19,-48,0,-32,ink,4)
+    for(const a of [-20,19])oval(a,-48,4,4,gold,1.7)
+    box(-55,-34,110,71,13,'#c35135',4);box(-55,-36,110,67,13,'#ffab40',3)
+    box(-48,-29,76,53,10,'#162b4c',3)
+    for(let i=0;i<2;i++)oval(41,-14+i*18,6,6,'#fff0a8',2)
+    if(state.questStage==='done')sleepyTurtle(-9,0,.42,.45+.37*sin(t*3))
+    else{
+      for(let j=0;j<5;j++)line(-40,-20+j*8,20,-20+j*8,'#244d6f',2)
+      menuIcon(state.questStage==='locked'?'lock':'quest',-10,-4,1.15)
+    }
+    for(const side of [-1,1])for(let i=0;i<2;i++){
+      place(65*side,0,side,0,1);fade(.65+.32*sin(t*4-i))
+      paint(i?'M12 -26Q31 -4 12 18':'M1 -20Q15 -4 1 11',null,4,'#ffe690');back()
+    }
+  }else if(kind==='boss'){
+    tracker(0,-25,.32,.04,t,true)
+    for(const side of [-1,1])star(48*side,-14+bob,9,gold,.3,2)
+  }else{
+    const benefit=kind==='purse'||kind==='collector'||kind==='magnet'
+    hero(-33,12+bob,.32,.1,t,skin)
+    if(kind==='shield'||kind==='mycelium')oval(-33,-3,42,45,'#74f9ff42',3,'#bdfffc')
+    if(benefit)for(let i=0;i<3;i++){
+      const p=(phase*2+i/3)%1
+      coin(88-p*92,8-27*sin(p*PI),8,.1)
+    }
+    if(kind==='dew')for(let i=0;i<3;i++)heart(9+20*i,25,.49,i<2||phase>.45)
+    if(['clock','fork','compass'].includes(kind)){
+      const message=kind==='fork'?'♪  ♪':(kind==='clock'?25:30)-Math.floor(phase*5)+' с'
+      label(message,40,27,17,white,3)
+    }
+    glow(36,-12,35,'#ffd956cf')
+    menuIcon(kind,36,-13-bob,1.6)
+  }
+  back()
+  box(-151,-58,302,112,20,null,2.5,'#96edd0')
+  back()
+}
+
+// A spinning, bevelled gold coin. Scale is in logical playfield units.
+const rewardRadius=56
+function rewardCoin(x,y,u,t,cash){
+ const turn=reduceDangerMotion?0:PI*2*clamp((t-.05)/.67,0,1)
+ const width=.26+.74*abs(cos(turn)),edge=sin(turn)*9
+ const lift=clamp(t/.17,0,1),pop=1+.09*sin(lift*PI)
+ place(x,y,u*pop,-.15+.16*sin(t*PI))
+ fade(clamp((1-t)*5,0,1))
+ glow(0,0,88,'#ffb515ae')
+ // The rim stays visible edge-on while the face turns.
+ for(let i=4;i>0;i--)oval(i*edge/4,3,rewardRadius*width,56,grad(-56,56,'#ffe692','#bb4804','#ffbe22','#8e3603'),i===4?4:0,'#58250a')
+ place(0,0,width,0,1)
+ oval(0,0,56,56,grad(-56,56,'#fffecc','#ffcb2f','#ff9206','#ffe675'),3,'#783208')
+ oval(0,0,51,51,null,2,'#fff8a5')
+ oval(0,0,44,44,grad(-43,44,'#cf5a04','#ffaf09','#ffdf36','#ff9600'),3,'#ad5002')
+ for(let j=0;j<20;j++){
+  const a=j*PI/10
+  line(46*cos(a),46*sin(a),49*cos(a),49*sin(a),'#bd5e04',2)
+ }
+ star(0,4,36,'#aa4503',0,4,'#a23802',5,.54)
+ star(0,0,36,grad(-36,35,'#ffffef','#fff79f','#ffcf22'),0,3,'#ffe554',5,.54)
+ paint('M0 -32L0 0L-14 -7Z M0 0L28 -9L14 6Z M0 0L0 16L-19 26Z','#fffcd4')
+ // A moving specular stripe follows the face, clipped inside its rim.
+ place();ctx.clip(oval(0,0,54,54,null))
+ const sweep=reduceDangerMotion?-29:-95+195*clamp((t-.45)/.42,0,1)
+ place(sweep,0,1,.43)
+ ctx.fillStyle='#fffde493';ctx.fillRect(-10,-78,17,156)
+ ctx.fillStyle='#ffffffbe';ctx.fillRect(13,-78,5,156)
+ back();back();back()
+ const flash=sin(PI*t)
+ star(-34,-40,10+10*flash,white,.2,1.3,'#ffdb4f')
+ star(40,25,5+8*flash,white,.1,1,'#ffcd21')
+ back()
+ place(x,y+54*u,u)
+ fade(clamp((1-t)*5,0,1))
+ label('+'+cash,0,0,28,'#fff6a2',6,'#562207',106)
  back()
 }

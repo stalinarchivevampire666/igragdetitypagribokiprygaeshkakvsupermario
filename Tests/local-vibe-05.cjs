@@ -23,8 +23,8 @@ const {chromium}=require('playwright')
    assert.equal(await page.locator('#build-version').innerText(),'v'+version)
    const photo=async name=>{if(output&&width===390)await page.screenshot({path:path.join(output,'v'+version+'-'+name+'.png')})}
    await page.keyboard.press('Space')
-   if (['0.6.0','0.7.0'].includes(process.env.GRIBOBAS_VERSION)) {
-    const gate=version==='0.7.0'?72:36
+   if (['0.6.0','0.7.0','1.0.0'].includes(process.env.GRIBOBAS_VERSION)) {
+    const gate=version==='0.6.0'?36:72
     const pace = await page.evaluate(gate=>{
      start()
      const initial=2100/game.velocity
