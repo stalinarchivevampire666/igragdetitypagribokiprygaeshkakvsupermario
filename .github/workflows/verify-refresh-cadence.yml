@@ -4,6 +4,7 @@ on:
     paths:
       - Game/**
       - Tests/**
+      - Docs/FRAME-PACING-QA.md
       - .github/workflows/verify-refresh-cadence.yml
 permissions:
   contents: read
