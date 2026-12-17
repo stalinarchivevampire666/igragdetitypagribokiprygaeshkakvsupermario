@@ -26,7 +26,7 @@ html = re.sub(r'<link rel="(?:manifest|apple-touch-icon|icon)"[^>]*>', '', html)
 html = re.sub(r'<title>[^<]+</title>', f'<title>ГРИБОБАС {version}</title>', html)
 font = base64.b64encode((game / 'bold.ttf').read_bytes()).decode('ascii')
 html = html.replace('url(bold.ttf)', 'url(data:font/ttf;base64,' + font + ')')
-for name in ('art.js', 'forest.js', 'game.js'):
+for name in ('i18n.js', 'art.js', 'forest.js', 'game.js'):
     needle = f'<script src="{name}"></script>'
     assert html.count(needle) == 1, name
     source = (game / name).read_text(encoding='utf-8')
@@ -36,6 +36,7 @@ html, count = re.subn(r'<script>\s*if \("serviceWorker" in navigator[\s\S]*?</sc
 assert count == 1
 badge = f'''<span id="build-version" style="position:fixed;z-index:20;right:12px;bottom:calc(2px + env(safe-area-inset-bottom));padding:0 5px;border-radius:6px;background:#102137;color:#fff;font:11px/14px system-ui;pointer-events:none">v{version}</span>'''
 html = html.replace('</body>', badge + '</body>')
+assert not re.search(r'<script\b[^>]*\bsrc\s*=', html, re.I), 'external script in offline package'
 assert 'serviceWorker' not in html and 'id="build-version"' in html
 license_text = (game / 'OFL.txt').read_text(encoding='utf-8')
 assert '-->' not in license_text
