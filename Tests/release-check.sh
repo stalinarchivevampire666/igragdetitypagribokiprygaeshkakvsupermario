@@ -3,6 +3,7 @@
 set -euo pipefail
 export GRIBOBAS_VERSION=1.0.0
 node Tests/game.cjs
+node Tests/pwa-browser.cjs
 archive=$(python3 Tests/package-local-vibe.py --version "$GRIBOBAS_VERSION")
 mkdir -p dist
 work=$(mktemp -d dist/qa.XXXXXXXX)
