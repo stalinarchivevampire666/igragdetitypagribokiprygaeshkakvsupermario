@@ -490,7 +490,7 @@ assert.equal(state.boosters.dew,0);assert.equal(state.boosters.beacon,0)
 `,shopReload.context)
 console.log('OK: shop designs, collectible gates, new effects, classic and persistence')
 
-const toolsShop=makeContext({coins:19,sound:false,owned:[0,2,12],skin:12,hits:17,recordVersion:'1.0.0'})
+const toolsShop=makeContext({coins:19,sound:false,owned:[0,2,12],skin:12,hits:17,recordVersion:'1.0.1'})
 vm.runInNewContext(runnableScript+`
 assert.equal(state.skin,0);assert.equal(JSON.stringify(state.owned),'[0,2]')
 assert.equal(buyBooster('clock'),true);assert.equal(state.coins,14)
@@ -523,7 +523,7 @@ assert.equal(state.coins,0);assert.equal(state.xp,0);assert.equal(state.hits,17)
 `,toolsShop.context)
 console.log('OK: new shop timing tools, cue mute/decoys, expiry and preserved old cosmetics')
 
-const settingsProfile=makeContext({sound:false,best:55,coins:40,musicVolume:-9,sfxVolume:172,tapHint:'bad',visualEffects:'bad',recordVersion:'1.0.0'})
+const settingsProfile=makeContext({sound:false,best:55,coins:40,musicVolume:-9,sfxVolume:172,tapHint:'bad',visualEffects:'bad',recordVersion:'1.0.1'})
 vm.runInNewContext(runnableScript+`
 assert.equal(state.tapHint,'first');assert.equal(state.musicVolume,0);assert.equal(state.sfxVolume,100);assert.equal(state.visualEffects,true);assert.equal(state.best,55);assert.equal(state.coins,40)
 assert.equal(channelVolume('sfx'),0);assert.equal(channelVolume('music'),0);state.sound=true
@@ -551,24 +551,33 @@ assert.equal(state.visualEffects,false);assert.equal(state.tapHint,'first')
 `,settingsReload.context)
 console.log('OK: hint modes, settings persistence, independent sound and reduced FX')
 
-const patchUpgrade=makeContext({recordVersion:'1.0.0',best:95,classicBest:41,coins:12,sound:false})
+const patchUpgrade=makeContext({recordVersion:'1.0.0',best:95,classicBest:41,coins:12,xp:1500,xpVersion:2,sound:false,skin:11,questStage:'done',tutorialDone:true,musicVolume:42})
 vm.runInNewContext(runnableScript+`
 assert.equal(RELEASE_VERSION,'1.0.1')
-assert.equal(SCORE_VERSION,'1.0.0')
-assert.equal(state.best,95);assert.equal(state.classicBest,41);assert.equal(state.coins,12)
+assert.equal(state.recordVersion,RELEASE_VERSION)
+assert.equal(state.best,0);assert.equal(state.classicBest,0);assert.equal(state.coins,12)
+assert.equal(state.xp,1500);assert.equal(state.skin,11);assert.equal(state.questStage,'done')
+assert.equal(state.tutorialDone,true);assert.equal(state.musicVolume,42)
+start();game.dist=0;impact();assert.ok(state.best>0)
+state.runMode='classic';start();game.dist=0;impact();assert.ok(state.classicBest>0)
 `,patchUpgrade.context)
-console.log('OK: 1.0.1 patch version preserves existing records and progress')
+const patchSaved=JSON.parse(patchUpgrade.values.get('tipa-gribok-1'))
+vm.runInNewContext(runnableScript+`
+assert.equal(state.recordVersion,RELEASE_VERSION)
+assert.equal(state.best,${patchSaved.best});assert.equal(state.classicBest,${patchSaved.classicBest})
+`,makeContext(patchSaved).context)
+console.log('OK: 1.0.0 → 1.0.1 resets only records once and keeps newly earned records')
 
 const priorRelease = makeContext({recordVersion:'0.6.0',best:420,classicBest:180,coins:99,skin:1,owned:[0,1],sound:false,hits:15,kills:15,bosses:3,xp:420,xpVersion:2,questStage:'done',finds:['pager-x10']})
 vm.runInNewContext(runnableScript+`
-assert.equal(state.best,0);assert.equal(state.classicBest,0);assert.equal(state.recordVersion,'1.0.0')
+assert.equal(state.best,0);assert.equal(state.classicBest,0);assert.equal(state.recordVersion,RELEASE_VERSION)
 assert.equal(state.coins,99);assert.equal(state.xp,420);assert.equal(state.skin,1);assert.ok(state.owned.includes(1));assert.equal(state.questStage,'done');assert.ok(state.finds.includes('pager-x10'));assert.equal(state.tutorialDone,true)
 start();game.dist=0;impact();assert.ok(state.best>0)
 state.runMode='classic';start();game.dist=0;impact();assert.ok(state.classicBest>0)
 `,priorRelease.context)
 const restored = makeContext(priorRelease.values.get('tipa-gribok-1'))
 vm.runInNewContext(runnableScript+`
-assert.ok(state.best>0);assert.ok(state.classicBest>0);assert.equal(state.recordVersion,'1.0.0')
+assert.ok(state.best>0);assert.ok(state.classicBest>0);assert.equal(state.recordVersion,RELEASE_VERSION)
 `,restored.context)
 console.log('OK: both records reset on version change but survive reloads of the same version')
 
@@ -765,7 +774,7 @@ for(const [w,h] of [[320,640],[390,844],[844,390]]){
 `,centeredWarning.context)
 console.log('OK: centered danger banner in compact, standard and landscape safe areas')
 
-const levelRewards=makeContext({recordVersion:'1.0.0',xpVersion:2,xp:149,skin:11,owned:[0,11],best:1337,classicBest:804,sound:false})
+const levelRewards=makeContext({recordVersion:'1.0.1',xpVersion:2,xp:149,skin:11,owned:[0,11],best:1337,classicBest:804,sound:false})
 vm.runInNewContext(runnableScript+`
 assert.equal(state.skin,0)
 for(const [level,xp] of [[2,150],[10,5000],[25,15500],[50,33000]]){
@@ -802,7 +811,7 @@ assert.deepEqual(comboFrame(0,true),[0,0,''])
 `,makeContext().context)
 console.log('OK: multiplier flames start at x10, reduced effects and reset')
 
-const veteran=makeContext({xp:1500,xpVersion:2,skin:11,recordVersion:'1.0.0',best:7341,classicBest:2415,sound:false})
+const veteran=makeContext({xp:1500,xpVersion:2,skin:11,legacyHatCount:4,recordVersion:'1.0.1',best:7341,classicBest:2415,sound:false})
 vm.runInNewContext(runnableScript+`
 assert.equal(state.level,5);assert.equal(state.skin,11)
 assert.equal(hatLevels.length,caps.length-levelHatStart)
