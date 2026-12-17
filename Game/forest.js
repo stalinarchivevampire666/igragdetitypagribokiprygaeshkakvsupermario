@@ -86,7 +86,7 @@ const letters=[
 'M-31 -33L-8 -34L-7 -8L-3 -9L10 -35L34 -31L16 -2L36 31L10 37L-4 11L-8 12L-7 35L-30 35Z']
 function logo(x,y,s){
  place(x,y,s,-.048)
- label('игра, где ты типа',0,-76,32,white,8,ink)
+ label('лесная аркада',0,-76,32,white,8,ink)
  for(let layer=0;layer<4;layer++)letters.forEach((d,i)=>{
    let v=i-2.5
    place(v*66,-2+v*v*2+[0,3,-2,2,-2,0][i]+[9,7,0,0][layer],1,v*.065)
@@ -100,7 +100,7 @@ function logo(x,y,s){
    }
    back()
  })
- label('и прыгаешь как в супермарио',0,83,25,white,8,ink,396)
+ label('один прыжок решает всё',0,83,25,white,8,ink,396)
  for(let i of [-1,1]){
    star(i*164,-68,17,gold,.24,3.8,ink)
    star(i*188,-89,7,white)
