@@ -23,7 +23,27 @@ const {chromium}=require('playwright')
   const version=fs.readFileSync(path.resolve(__dirname,'../Game/game.js'),'utf8').match(/^const RELEASE_VERSION='([^']+)'$/m)[1]
   assert.equal(await badge.innerText(),'v'+version)
   assert.equal(await badge.isVisible(),true)
-  await page.keyboard.press('Space')
+  assert.equal(await page.locator('script[src]').count(),0)
+  await page.waitForFunction(()=>window.GribI18n?.getLanguage()==='en'&&testLabels.has('PLAY'))
+  const languageButton=await page.evaluate(()=>{
+   const hit=zones.find(z=>String(z.act).includes("mode='languages'"))
+   return [hit.x,hit.y]
+  })
+  await page.touchscreen.tap(...languageButton)
+  await page.waitForFunction(()=>mode==='languages'&&testLabels.has('Русский'))
+  const russianRow=await page.evaluate(()=>{
+   const rows=zones.filter(z=>String(z.act).includes('setLanguage(code)'))
+   return [rows[1].x,rows[1].y]
+  })
+  await page.touchscreen.tap(...russianRow)
+  await page.waitForFunction(()=>mode==='menu'&&window.GribI18n?.getLanguage()==='ru'&&testLabels.has('ИГРАТЬ'))
+  await page.reload()
+  await page.waitForFunction(()=>mode==='menu'&&document.documentElement.lang==='ru'&&testLabels.has('ИГРАТЬ'))
+  const playButton=await page.evaluate(()=>{
+   const hit=zones.find(z=>z.act===start)
+   return [hit.x,hit.y]
+  })
+  await page.touchscreen.tap(...playButton)
   await page.waitForFunction(()=>mode==='play')
   await page.waitForFunction(()=>testLabels.has('Рекорд: 0'))
   const result=await page.evaluate(()=>{
