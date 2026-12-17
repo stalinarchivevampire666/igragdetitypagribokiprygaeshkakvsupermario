@@ -1,0 +1,41 @@
+name: Refresh GRIBOBAS 1.0.0 downloads
+on:
+  push:
+    branches: [release/1.0.0-locations]
+    paths: ['.github/workflows/update-gribobas-100.yml']
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2e2f932d0652f1c09e97c17caf61159c6afffbdd
+          persist-credentials: false
+      - name: Reproduce tested files and check original release before replacing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          node Tests/game.cjs
+          python3 Tests/package-local-vibe.py --version 1.0.0
+          cd dist
+          unzip -p GRIBOBAS-1.0.0.zip index.html > GRIBOBAS-1.0.0.html
+          sha256sum GRIBOBAS-1.0.0.zip GRIBOBAS-1.0.0.html > SHA256SUMS.txt
+          echo '3cc3f4e4a96373ae599203e2b6dd148ff656fbe8159dab026502657a94e51e83  SHA256SUMS.txt' | sha256sum -c -
+          gh api "repos/$GH_REPO/releases/486206661" | jq -e '.tag_name=="v1.0.0" and ([.assets[].id] | sort)==[895341681,895341682,895341683]'
+          gh release download v1.0.0 -D previous
+          echo 'ceeaa6158790bc0a6108af6c181fb631ebf746ea3de4516344cf1ad850e26ae5  previous/SHA256SUMS.txt' | sha256sum -c -
+          (cd previous && sha256sum -c SHA256SUMS.txt)
+          files=(GRIBOBAS-1.0.0.html GRIBOBAS-1.0.0.zip SHA256SUMS.txt)
+          rollback() {
+            for f in "${files[@]}"; do gh release upload v1.0.0 "previous/$f" --clobber || true; done
+          }
+          trap rollback ERR
+          for f in "${files[@]}"; do gh release upload v1.0.0 "$f" --clobber; done
+          gh release download v1.0.0 -D published
+          for f in "${files[@]}"; do cmp "$f" "published/$f"; done
+          trap - ERR
