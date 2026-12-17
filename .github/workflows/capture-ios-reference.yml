@@ -1,17 +1,24 @@
 name: Capture GRIBOBAS on iPhone simulator
 on:
-  push:
-    branches: ['feature/0.8-native-capture']
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/capture-ios-reference.yml'
+      - 'AppStore/Drafts/0.8/**'
+      - 'Game/**'
+      - 'TipaGribok.xcodeproj/**'
 permissions:
   contents: read
 jobs:
   native-capture:
+    if: github.head_ref == 'feature/0.8-native-capture' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
       - name: Choose an available large iPhone
         id: sim
         run: |
@@ -53,7 +60,7 @@ jobs:
           print(f"PNG: {w} x {h}, RGB 8-bit")
           '
           printf 'commit=%s\nmodel=%s\nsource=simctl\nscene=launch (visual review required)\n' \
-            "$GITHUB_SHA" "$SIM_MODEL" > capture/provenance.txt
+            "$(git rev-parse HEAD)" "$SIM_MODEL" > capture/provenance.txt
           xcodebuild -version >> capture/provenance.txt
           (cd capture && shasum -a 256 01-launch.png > SHA256SUMS)
           printf 'Native launch reference — %s. Visual review still required.\n' "$SIM_MODEL" >> "$GITHUB_STEP_SUMMARY"
