@@ -10,7 +10,7 @@ const questStages=['locked','antenna','boss','repair','done']
 const collectionEntries=[
  {id:'quiet-yard',name:'Тихий двор',hint:'Первый ремонт телевизора',description:'Сонная черепаха в огромных наушниках делает стойку на одной лапе и прячется в панцирь при звуке будильника.'},
  {id:'pager-x10',name:'Пейджер',hint:'10 попаданий подряд',description:'Сигнал пойман. Черепаха уже спит.'},
- {id:'summer-2006',name:'Лето 2006',hint:'Третья победа над боссом',description:'Переливающаяся шляпка с оригинальной графикой компакт-диска.'},
+ {id:'summer-2006',name:'Лето 2006',hint:'Победи босса 3 раза',description:'Переливающаяся шляпка с оригинальной графикой компакт-диска.'},
  {id:'caught-wave',name:'Пойманная волна',hint:'Починить телевизор',description:'Шляпка за завершение квеста «Пропавший сигнал».'}
 ]
 const upgradeCatalog=[
@@ -19,13 +19,13 @@ const upgradeCatalog=[
 ]
 const boosterCatalog=[
  {id:'shield',name:'Споровый щит',description:'Один промах без потери сердца',price:75},
- {id:'magnet',name:'Монетный магнит',description:'Удваивает монеты за 10 поверженных врагов',price:14},
+ {id:'magnet',name:'Монетный магнит',description:'Вдвое больше монет за 10 побед',price:14},
  {id:'focus',name:'Споровый фокус',description:'Шире окно точного удара на один забег',price:90},
- {id:'dew',name:'Живая роса',description:'Один точный обычный удар лечит сердце',price:18},
+ {id:'dew',name:'Живая роса',description:'Точный удар по грибнику вернёт сердце',price:18},
  {id:'beacon',name:'Лесной маяк',description:'Подсвечивает точку удара первые 20 с',price:9},
- {id:'clock',name:'Песочные часы',description:'25 с показывают время до резкого темпа',price:5},
+ {id:'clock',name:'Песочные часы',description:'Показывают время до ускорения 25 с',price:5},
  {id:'fork',name:'Камертон',description:'До пяти сигналов перед ударом за 30 с',price:8},
- {id:'compass',name:'Лесной компас',description:'35 с уточняет время до новой локации',price:7}
+ {id:'compass',name:'Лесной компас',description:'35 с показывает время до смены леса',price:7}
 ]
 // Keep this 0.2 task order to migrate previously saved numeric claim indexes.
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
@@ -772,12 +772,15 @@ function panel(){
  box(-175,-239,350,469,34,grad(-238,226,'#12666f','#09394c','#12243f'),5)
  box(-167,-231,334,453,27,null,2,'#469d98')
  let title={settings:'Настройки',skills:'Режим и навыки',tasks:'Задания',quest:'Квест',collection:'Найденное',shop:'Магазин',help:'Как играть',pause:'Пауза',over:game&&game.score>game.record?'Новый рекорд!':'Игра окончена'}[mode]
- label(title,0,-184,31,gold,6,ink,288)
+ menuHeading(title)
  back()
+ const sceneTime=state.visualEffects&&!reduceDangerMotion?now:1.55
+ const preview=(kind,yy,scale=1,skin=state.skin)=>menuScene(x,y+yy*s,s*scale,kind,sceneTime,skin)
  const btn=(yy,t,f,p=false,w=257)=>button(x,y+s*yy,w,t,f,p,s)
  const tag=(txt,yy,sz=20,c=white,max=304)=>label(txt,x,y+s*yy,sz*s,c,0,ink,max*s)
  if(mode==='over'){
-  tag(game.score,-101,57)
+  menuIcon('cup',x,y-144*s,1.14*s)
+  tag(game.score,-100,47)
   tag('Рекорд  '+state[recordKey()],-47,21,gold)
   tag('Серия '+game.best+' · ×'+scoreMultiplier(game.best)+'    Монеты +'+game.coins,-10,19)
   tag('Опыт +'+game.xp+' XP',22,19,gold)
@@ -791,13 +794,16 @@ function panel(){
   btn(eventLines.length?160:153,copied||'Поделиться',share,false,214)
   tag('В меню',211,19);area(x,y+s*211,166*s,44*s,home)
  }else if(mode==='skills'){
-  tag('Режим игры',-125,19,gold)
-  btn(-79,state.runMode==='classic'?'Классика (без бонусов)':'Обычный',()=>{state.runMode=state.runMode==='classic'?'normal':'classic';save()},true,292)
   const skill=skills.find(s=>s[0]===state.skill)||skills[0]
-  tag(state.bosses?skill[1]:'Навыки после первого босса',-12,21)
-  if(state.bosses){tag(skill[2],30,15,gold);btn(82,'Сменить навык',()=>{state.skill=skills[(skills.findIndex(s=>s[0]===state.skill)+1)%skills.length][0];save()},false,280)}
-  tag('Смена бесплатна. В классике навыки отключены.',139,13)
-  btn(191,'В меню',home)
+  const classicMode=state.runMode==='classic'
+  btn(-132,classicMode?'Классика':'Обычный режим',()=>{state.runMode=state.runMode==='classic'?'normal':'classic';save()},false,270)
+  tag(classicMode?'Без бонусов. Отдельный рекорд.':'С навыками и бонусами из магазина',-82,16)
+  tag(state.bosses?skill[1]:'Открой навыки',-48,23,gold)
+  tag(state.bosses?(classicMode?'Работает в обычном режиме':skill[0]==='none'?'Выбери навык ниже':skill[2]):'Победи первого босса',-20,17)
+  preview(state.bosses?skill[0]:'boss',53)
+  if(state.bosses)btn(142,'Сменить навык',()=>{state.skill=skills[(skills.findIndex(a=>a[0]===state.skill)+1)%skills.length][0];save()},false,248)
+  else tag('Босс появится от 2200 очков',141,16,gold)
+  btn(204,'В меню',home,false,178)
  }else if(mode==='settings'){
   label('Подсказка внизу',x-82*s,y-136*s,16*s,gold,0,ink,146*s)
   label('Индикатор',x+82*s,y-136*s,16*s,gold,0,ink,146*s)
@@ -805,113 +811,151 @@ function panel(){
   button(x+82*s,y-98*s,146,state.strikeIndicator?'Вкл.':'Выкл.',()=>{state.strikeIndicator=!state.strikeIndicator;save()},false,s)
   const volumeRow=(key,text,yy)=>{
    tag(text,yy-23,16,gold)
-   tag(state[key]+'%',yy+5,23)
+   tag(state[key]+'%',yy+5,21)
+   place(x,y+(yy+24)*s,s)
+   box(-64,-3,128,6,3,'#062239')
+   if(state[key]>0)box(-64,-3,state[key]*1.28,6,3,'#93ef9d')
+   back()
    button(x-108*s,y+s*(yy+6),55,'−',()=>changeAudioLevel(key,-10),false,s)
    button(x+108*s,y+s*(yy+6),55,'+',()=>changeAudioLevel(key,10),false,s)
   }
   volumeRow('musicVolume','Музыка',-25)
-  volumeRow('sfxVolume','Звуковые эффекты',54)
-  tag('Визуальные эффекты',107,14,gold)
-  button(x-82*s,y+145*s,142,state.visualEffects?'Визуал: вкл.':'Визуал: выкл.',()=>{state.visualEffects=!state.visualEffects;save()},false,s)
-  button(x+82*s,y+145*s,142,state.sound?'Звук: вкл.':'Звук: выкл.',sound,false,s)
-  btn(214,'НАЗАД',closeSettings,true,162)
+  volumeRow('sfxVolume','Звуковые эффекты',51)
+  tag('Визуальные эффекты',102,14,gold)
+  button(x-82*s,y+140*s,142,state.visualEffects?'Визуал: вкл.':'Визуал: выкл.',()=>{state.visualEffects=!state.visualEffects;save()},false,s)
+  button(x+82*s,y+140*s,142,state.sound?'Звук: вкл.':'Звук: выкл.',sound,false,s)
+  btn(205,'НАЗАД',closeSettings,false,174)
  }else if(mode==='pause'){
-  tag('Счёт  '+game.score,-101,27)
-  btn(-25,'ДАЛЬШЕ',()=>mode='play',true)
-  btn(61,'Настройки',openSettings)
-  btn(147,'В меню',home)
+  tag('Счёт  '+game.score,-135,27)
+  tag('Рекорд  '+state[recordKey()],-103,17,gold)
+  preview('hat',-36,.82)
+  btn(53,'ДАЛЬШЕ',()=>mode='play',true)
+  btn(128,'Настройки',openSettings)
+  btn(195,'В меню',home)
  }else if(mode==='help'){
-  hero(x,y-66*s,.41*s,.1,now,state.skin)
-  tag('Гриб сам летит вверх.',9)
-  tag('Когда шляпа под тобой,',39)
-  tag('коснись экрана для удара.',68)
-  tag('Попади в центр для бонуса.',108,18,gold)
-  btn(171,'ИГРАТЬ',start,true)
+  tag('Поймай момент!',-132,25,gold)
+  tag('Гриб прыгает сам. Когда шляпа',-96,18)
+  tag('под ним, коснись экрана.',-71,18)
+  preview('how',9)
+  tag('Попадание +10  ·  В центр +25',92,17,gold)
+  tag('Видишь «НЕ БЕЙ»? Пропусти врага!',121,16)
+  btn(177,'ИГРАТЬ',start,true)
  }else if(mode==='shop'){
   const tabs=[['hats','Шляпки'],['upgrades','Апгрейды'],['boosters','Бустеры']]
   tabs.forEach(([key,text],i)=>{
-   let tx=x+(i-1)*107*s,ty=y-132*s,active=shopTab===key
-   place(tx,ty,s);box(-49,-21,98,42,12,active?'#ffe658':'#0b5964',2,active?'#fff39a':'#61d6c9')
-   label(text,0,1,16*s,active?ink:white,1,ink,90*s);back()
+   const tx=x+(i-1)*106*s,ty=y-143*s,active=shopTab===key
+   place(tx,ty,s)
+   box(-49,-21,98,42,15,active?grad(-20,21,'#fdff9d','#ffbf26'):'#0b4457',2.5,active?ink:'#5dbfb4')
+   label(text,0,1,16,active?ink:white,0,ink,88);back()
    area(tx,ty,98*s,52*s,()=>{shopTab=key;shopIndex=0})
   })
-  if(shopTab==='hats'){
-   let [n,price]=caps[viewSkin],owned=hasHat(viewSkin),special=isCollectibleHat(viewSkin)
-   hero(x,y-10*s+sin(now*3)*5*s,.52*s,.08,now,viewSkin)
-   roundBtn(x-128*s,y-10*s,'‹',()=>viewSkin=(viewSkin+caps.length-1)%caps.length,s)
-   roundBtn(x+128*s,y-10*s,'›',()=>viewSkin=(viewSkin+1)%caps.length,s)
-   tag(n,77,25)
-   const required=hatLevel(viewSkin)
-   const reward=required?(owned?'Открыто на уровне '+required:'Уровень '+required+' · ещё '+(xpForLevel[required-1]-state.xp)+' XP'):
-    viewSkin===summerHatSkin?'За 3 победы над боссом':'За ремонт телевизора'
-   tag(special?reward:'Монеты  '+state.coins,113,18,gold)
-   btn(170,owned?state.skin===viewSkin?'НАДЕТО':'НАДЕТЬ':special?'ЗАКРЫТО':state.coins>=price?'КУПИТЬ ЗА '+price:'Нужно '+price+' монет',()=>{
-    if(!owned&&!buyHat(viewSkin)){note(130);return}
-    state.skin=viewSkin;save();home()
-   },owned||!special&&state.coins>=price,279)
-  }else if(shopTab==='upgrades'){
-   const item=upgradeCatalog[shopIndex%upgradeCatalog.length],level=state.upgrades[item.id],price=item.prices[level]
-   roundBtn(x-128*s,y-75*s,'‹',()=>shopIndex=(shopIndex+upgradeCatalog.length-1)%upgradeCatalog.length,s)
-   roundBtn(x+128*s,y-75*s,'›',()=>shopIndex=(shopIndex+1)%upgradeCatalog.length,s)
-   place(x,y-99*s,.63*s);icon(item.id);back()
-   tag(item.name,-70,23,white,210)
-   tag(item.description,-32,17,gold)
-   tag(item.id==='precision'?'Бонус точности, но не защиты':'Бонус монет автоматически за каждые 5 врагов',3,14,gold)
-   tag('Уровень  '+level+' / '+item.max,43,18)
-   tag(level===item.max?'Максимальный уровень':'Цена  '+price+' монет',79,17,gold)
-   tag('Баланс  '+state.coins,111,16)
-   btn(170,level===item.max?'МАКСИМУМ':'УЛУЧШИТЬ',()=>{if(!buyUpgrade(item.id))note(130)},level<item.max&&state.coins>=price,279)
-  }else{
-   const item=boosterCatalog[shopIndex%boosterCatalog.length]
-   roundBtn(x-128*s,y-75*s,'‹',()=>shopIndex=(shopIndex+boosterCatalog.length-1)%boosterCatalog.length,s)
-   roundBtn(x+128*s,y-75*s,'›',()=>shopIndex=(shopIndex+1)%boosterCatalog.length,s)
-   place(x,y-100*s,.72*s);icon(item.id);back()
-   tag(item.name,-70,22,white,210)
-   tag(item.description,-31,17,gold)
-   tag('В запасе  '+state.boosters[item.id],12,19)
-   tag('Автоматически включится в следующем забеге',49,15,gold)
-   tag('Цена  '+item.price+' · Баланс  '+state.coins,88,16)
-   btn(170,'КУПИТЬ БУСТЕР',()=>{if(!buyBooster(item.id))note(130)},state.coins>=item.price,279)
+  const hats=shopTab==='hats',upgrade=shopTab==='upgrades'
+  const catalog=hats?caps:upgrade?upgradeCatalog:boosterCatalog
+  const i=hats?viewSkin:shopIndex%catalog.length,item=catalog[i]
+  const cycle=delta=>{
+   const next=(i+delta+catalog.length)%catalog.length
+   if(hats)viewSkin=next
+   else shopIndex=next
   }
+  tag(hats?item[0]:item.name,-94,25,white)
+  let action,caption,enabled,info
+  if(hats){
+   const owned=hasHat(i),level=hatLevel(i),special=isCollectibleHat(i),price=item[1]
+   const hint=level?'Награда за уровень '+level:i===summerHatSkin?'Победи босса 3 раза':'Почини телевизор в квесте'
+   tag(special?(owned?'Шляпка уже твоя!':hint):'Меняет цвет шляпки и шарфа',-65,17)
+   info=level&&!owned?'Ещё '+(xpForLevel[level-1]-state.xp)+' XP':owned?'Не влияет на силу удара':special?'Покупать не нужно':'Цена '+price+'   ·   У тебя '+state.coins
+   caption=owned?(state.skin===i?'НАДЕТО':'НАДЕТЬ'):special?'ЗАКРЫТО':state.coins>=price?'КУПИТЬ ЗА '+price:'Не хватает '+(price-state.coins)
+   enabled=owned||!special&&state.coins>=price
+   action=()=>{if(!owned&&!buyHat(i)){note(130);return}state.skin=i;save();home()}
+  }else if(upgrade){
+   const level=state.upgrades[item.id],price=item.prices[level],max=level===item.max
+   tag(item.id==='precision'?'Проще попасть точно в центр':'За 5 врагов +1 монета за уровень',-65,17)
+   info='Уровень '+level+' из '+item.max+(max?'   ·   Максимум':'   ·   Цена '+price+'   ·   Есть '+state.coins)
+   caption=max?'МАКСИМУМ':state.coins>=price?'УЛУЧШИТЬ':'Не хватает '+(price-state.coins)
+   enabled=!max&&state.coins>=price
+   action=()=>{if(!buyUpgrade(item.id))note(130)}
+  }else{
+   const count=state.boosters[item.id]
+   tag(item.description,-65,17)
+   info='Цена '+item.price+'   ·   Есть '+state.coins+'   ·   Запас '+count
+   caption=count>=99?'ЗАПАС ПОЛОН':state.coins>=item.price?'КУПИТЬ БУСТЕР':'Не хватает '+(item.price-state.coins)
+   enabled=state.coins>=item.price&&count<99
+   action=()=>{if(!buyBooster(item.id))note(130)}
+  }
+  place(x,y-37*s,s)
+  box(-149,-14,298,28,12,'#062d44')
+  if(!hats||(!hasHat(i)&&!isCollectibleHat(i)))coin(-131,0,10)
+  label(info,0,1,16,gold,0,ink,235)
+  back()
+  preview(hats?'hat':item.id,50,1,hats?i:state.skin)
+  roundBtn(x-125*s,y+50*s,'‹',()=>cycle(-1),s)
+  roundBtn(x+125*s,y+50*s,'›',()=>cycle(1),s)
+  const footer=hats?'Шляпка '+(i+1)+' из '+catalog.length:upgrade?'Навсегда в обычном режиме':
+   item.id==='beacon'&&!state.strikeIndicator?'Для маяка включи индикатор':'На следующий обычный забег'
+  tag(footer,126,15,'#a8f4dc')
+  btn(177,caption,action,enabled,277)
  }else if(mode==='tasks'){
-   tasks.forEach((task,i)=>{
-    let yy=-119+i*98,earned=state.claimed.includes(task.id),ready=state[task.stat]>=task.goal
-    tag(task.text,yy,19)
-    if(ready&&!earned)btn(yy+39,'Забрать  +'+task.coins+' монет, '+task.xp+' XP',()=>claimTask(task.id),false,270)
-    else tag(earned?'Получено  +'+task.coins+' монет · +'+task.xp+' XP':state[task.stat]+' / '+task.goal+' · +'+task.coins+' монет · +'+task.xp+' XP',yy+34,16,gold)
-  })
-  tag('Монеты  '+state.coins,177,20)
- }else if(mode==='quest'){
-  const stages={
-   locked:['Сигнал пока не слышен','Победи первого босса, чтобы открыть квест.'],
-   antenna:['Найти антенну','Три точных попадания подряд за один забег.'],
-   boss:['Поймать сигнал','Антенна найдена. Победи любого босса.'],
-   repair:['Починить телевизор','Сигнал пойман. Починка бесплатна.'],
-   done:['Квест завершён','Телевизор работает. Шляпка уже в коллекции.']
-  }[state.questStage]
-  tag(stages[0],-119,23,gold)
-  tag(stages[1],-76,17,white,300)
-  if(state.questStage==='antenna')tag('Промах или обычный удар сбросит серию.',-54,13,'#c7d5e6',300)
-  const stepIndex={locked:0,antenna:1,boss:2,repair:3,done:4}[state.questStage]
-  const labels=['Победи первого босса','Найди антенну: 3 точных удара подряд','Победи босса','Почини телевизор']
-  labels.forEach((step,i)=>tag((i<stepIndex?'✓':i===stepIndex?'›':'·')+' '+step,-14+i*38,16,i<stepIndex?'#91f2ba':i===stepIndex?gold:'#a9b5c9',310))
-  if(state.questStage==='repair')btn(138,'ПОЧИНИТЬ ТЕЛЕВИЗОР',repairQuest,true,290)
-  else if(state.questStage==='done')btn(143,'ПОВТОРИТЬ ЭПИЗОД',()=>showFind('quiet-yard'),false,270)
-  else tag('Награда: особая косметическая шляпка',151,14,gold)
-  btn(204,'В меню',home)
- }else if(mode==='collection'){
-  collectionEntries.forEach((entry,i)=>{
-   const yy=-118+i*68,found=state.finds.includes(entry.id)
+  tag('Играй и забирай награды',-144,18)
+  tasks.forEach((task,i)=>{
+   const yy=-78+i*100,earned=state.claimed.includes(task.id),ready=state[task.stat]>=task.goal
    place(x,y+s*yy,s)
-   box(-135,-31,270,62,15,found?grad(-31,31,'#ffef76','#ffd22d','#f39a1a'):grad(-31,31,'#315269','#203b53','#172d45'),4,found?'#61352c':'#152b40')
-   box(-131,-27,262,54,12,null,1.5,found?'#fff3a0':'#61738a')
-   label(found?entry.name:'???',0,-8,18*s,found?ink:'#c4cedc',0,ink,248*s)
-   label(found?entry.hint:'Ещё не найдено',0,15,11*s,found?'#7b411d':'#a9b5c9',0,ink,248*s)
+   box(-151,-44,302,90,18,ready&&!earned?'#195b53':'#08334a',2,ready?'#b4ef7a':'#397784')
+   label(task.text,0,-23,18,white,0,ink,280)
+   menuIcon(['precision','collection','cup'][i],-123,9,1.06)
+   label('+'+task.coins+' монет  ·  +'+task.xp+' XP',-26,-1,14,gold,0,ink,136)
+   box(-101,15,141,10,5,'#041e33')
+   if(state[task.stat])box(-101,15,141*Math.min(1,state[task.stat]/task.goal),10,5,'#a2f065')
+   if(ready&&!earned){
+    box(51,-11,91,46,15,grad(-9,33,'#fff789','#ffb11b'),2.5)
+    label('Забрать',96,12,17,ink)
+    area(x+96*s,y+(yy+12)*s,91*s,46*s,()=>claimTask(task.id))
+   }else label(earned?'Получено':state[task.stat]+' / '+task.goal,94,12,17,earned?'#b4ef7a':white,0,ink,91)
    back()
-   area(x,y+s*yy,270*s,62*s,()=>{if(found)showFind(entry.id)})
   })
-  tag(state.finds.length+' / '+collectionEntries.length+' находки',157,15,gold)
-  btn(198,'В меню',home)
+  tag('Монеты  '+state.coins,193,19,gold)
+ }else if(mode==='quest'){
+  const step=questStages.indexOf(state.questStage)
+  const [name,goal,detail]=[
+   ['Пропавший сигнал','Победи первого босса.','Он появится от 2200 очков.'],
+   ['Найди антенну','Попади в центр 3 раза подряд.','Собери серию за один забег.'],
+   ['Поймай сигнал','Антенна найдена!','Теперь победи любого босса.'],
+   ['Почини телевизор','Сигнал пойман! Починка бесплатна.','В награду получишь новую шляпку.'],
+   ['Сигнал пойман!','Телевизор снова работает.','Ищи «Пойманную волну» в шляпках.']
+  ][step]
+  tag(name,-139,24,gold)
+  tag(goal,-105,18);tag(detail,-80,16)
+  preview(step===1?'how':step===2?'boss':'quest',-5)
+  place(x,y+76*s,s)
+  line(-89,0,89,0,'#48757e',5)
+  for(let i=0;i<4;i++){
+   const dx=i*59-89
+   oval(dx,0,15,15,i<step?'#aaef68':i===step?gold:'#174360',2,ink)
+   if(i<step){line(dx-7,0,dx-2,5,ink,3);line(dx-2,5,dx+7,-6,ink,3)}
+   else label(i+1,dx,1,16,i===step?ink:white)
+  }
+  back()
+  if(step===3)btn(131,'ПОЧИНИТЬ ТВ',repairQuest,true,265)
+  else if(step===4)btn(131,'ПОВТОРИТЬ ЭПИЗОД',()=>showFind('quiet-yard'),false,270)
+  else tag('Награда  ·  «Пойманная волна»',131,17,gold)
+  btn(198,'В меню',home,false,190)
+ }else if(mode==='collection'){
+  tag('Найдено '+state.finds.length+' из '+collectionEntries.length,-146,19)
+  collectionEntries.forEach((entry,i)=>{
+   const yy=-91+i*73,found=state.finds.includes(entry.id)
+   place(x,y+s*yy,s)
+   box(-150,-32,300,64,16,found?grad(-31,31,'#fff58e','#ffbe32'):'#10384e',2.5,found?'#803e21':'#357887')
+   oval(-115,0,24,24,'#082c44',2,'#60afad')
+   if(!found)menuIcon('lock',-115,0)
+   else if(i===0)sleepyTurtle(-115,0,.26,.4)
+   else if(i===1)menuIcon('pager',-115,0)
+   else hero(-115,5,.145,.05,sceneTime,i===2?summerHatSkin:waveHatSkin)
+   label(found?entry.name:'Секрет '+(i+1),16,-10,19,found?ink:white,0,ink,192)
+   label(entry.hint,16,13,14,found?'#623326':'#a6e9de',0,ink,199)
+   if(found)paint('M121 -8L133 0L121 8Z',ink)
+   back()
+   area(x,y+s*yy,300*s,64*s,()=>{if(found)showFind(entry.id)})
+  })
+  btn(195,'В меню',home,false,199)
  }
  if(!['pause','over'].includes(mode))roundBtn(x+153*s,y-213*s,'×',mode==='settings'?closeSettings:home,s)
 }
@@ -922,7 +966,8 @@ function replayFrame(){
  place(x,y,s)
  box(-174,-225,348,450,30,'#0c182e',5)
  box(-166,-217,332,434,24,grad(-215,216,'#12666f','#09394c','#12243f'),4,'#469d98')
- label(entry?entry.name:'Находка',0,-175,29,gold,5,ink,300)
+ menuHeading(entry?entry.name:'Находка')
+ if(entry)label(entry.hint,0,-144,18,white,0,ink,293)
  if(replayId==='quiet-yard'){
   sleepyTurtle(0,18,1.55,replayAutoClose?1-replayTimer:Math.abs(sin(now*1.6)))
   label('Субботнее шоу «Тихий двор»',0,108,16,white,3,ink,300)
@@ -935,7 +980,7 @@ function replayFrame(){
   label('Черепаха уже спит.',0,27,13,'#263d33',0,ink,184)
  }else if(replayId==='summer-2006'||replayId==='caught-wave'){
   hero(0,30,1.02,.04,now,replayId==='summer-2006'?summerHatSkin:waveHatSkin)
-  label(replayId==='summer-2006'?'Третья победа над боссом':'Награда за квест',0,136,14,white,3,ink,300)
+  label('Примерь её в магазине',0,126,17,gold,2,ink,300)
  }else label(entry?entry.description:'',0,30,16,white,2,ink,300)
  back()
  button(x,y+176*s,230,replayAutoClose?'ПРОПУСТИТЬ':'В КОЛЛЕКЦИЮ',finishReplay,false,s)

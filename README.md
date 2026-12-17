@@ -19,6 +19,8 @@
 
 ## ГРИБОБАС 1.0.0
 
+[Как выглядят новые меню](https://github.com/stalinarchivevampire666/igragdetitypagribokiprygaeshkakvsupermario/blob/v1.0.0/Screenshots/v1.0.0-menus.png)
+
 [Скачать игру для HTML Local Library](https://github.com/stalinarchivevampire666/igragdetitypagribokiprygaeshkakvsupermario/releases/download/v1.0.0/GRIBOBAS-1.0.0.html) · [Релиз и исходники](https://github.com/stalinarchivevampire666/igragdetitypagribokiprygaeshkakvsupermario/releases/tag/v1.0.0) · [Установка и сохранения](Docs/1.0.0.md)
 
 Импортируйте HTML, откройте его и нажмите «Играть». При смене версии оба рекорда обнуляются, остальной прогресс переносится в том же хранилище. Сохраните прежнюю копию.

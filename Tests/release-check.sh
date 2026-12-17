@@ -13,7 +13,7 @@ git archive v0.7.0 Game Tests/package-local-vibe.py | tar -x -C "$work"
 baseline=$(python3 "$work/Tests/package-local-vibe.py")
 unzip -p "$baseline" index.html > "$work/stable.html"
 node Tests/release-save-browser.cjs "$work/stable.html" "$GRIBOBAS_HTML"
-for test in verify-08-candidate-browser refresh-cadence-browser local-vibe-browser settings-browser; do
+for test in verify-08-candidate-browser refresh-cadence-browser local-vibe-browser settings-browser menu-browser; do
   node "Tests/$test.cjs" "$GRIBOBAS_HTML"
 done
 node Tests/local-vibe-05.cjs "$GRIBOBAS_HTML" dist/screenshots
