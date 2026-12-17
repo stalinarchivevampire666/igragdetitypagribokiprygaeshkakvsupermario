@@ -7,7 +7,7 @@ async function test(browser, url, viewport) {
   const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, offline: true })
   try {
     await context.addInitScript(() => {
-      const expected = new Set(['лесная аркада', 'один прыжок решает всё', 'и прыгаешь как в супермарио'])
+      const expected = new Set(['игра где ты типа грибок', 'и прыгаешь как супермарио', 'лесная аркада', 'один прыжок решает всё'])
       const spy = new Set()
       Object.defineProperty(globalThis, '__candidatePainted', { value: spy })
       for (const method of ['fillText', 'strokeText']) {
@@ -24,13 +24,13 @@ async function test(browser, url, viewport) {
     page.on('pageerror', err => errors.push(err.message))
     await page.goto(url)
     assert.equal(await page.locator('#build-version').textContent(), 'v1.0.0')
-    assert.match(await page.locator('#game').getAttribute('aria-label'), /Лесная аркада/)
+    assert.match(await page.locator('#game').getAttribute('aria-label'), /^ГРИБОБАС игра где ты типа грибок и прыгаешь как супермарио[.]/)
     assert.equal(await page.evaluate(() => letters.length), 'ГРИБОБАС'.length)
-    await page.waitForFunction(() => __candidatePainted.has('лесная аркада') &&
-      __candidatePainted.has('один прыжок решает всё') &&
+    await page.waitForFunction(() => __candidatePainted.has('игра где ты типа грибок') &&
+      __candidatePainted.has('и прыгаешь как супермарио') &&
       typeof zones !== 'undefined' && zones.some(zone => zone.act === start))
-    assert.deepEqual(await page.evaluate(() => Array.from(__candidatePainted).sort()),
-      ['лесная аркада', 'один прыжок решает всё'])
+    assert.deepEqual(await page.evaluate(() => Array.from(__candidatePainted)),
+      ['игра где ты типа грибок', 'и прыгаешь как супермарио'])
     const target = await page.evaluate(() => {
       const hit = zones.find(zone => zone.act === start)
       return [hit.x, hit.y]

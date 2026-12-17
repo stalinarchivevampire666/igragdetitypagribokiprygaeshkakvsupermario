@@ -31,7 +31,7 @@ const boosterCatalog=[
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
 const SCORE_VERSION='1.0.0'
 const saveKey='tipa-gribok-1', legacyXPForLevel=[0,80,200,360,560], xpForLevel=[0,150,400,850,1500],
- state={best:0,classicBest:0,recordVersion:'',runMode:'normal',skill:'none',coins:0,skin:0,owned:[0],sound:true,tapHint:'first',strikeIndicator:true,musicVolume:100,sfxVolume:100,visualEffects:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,level:1,tutorialDone:false,questStage:'locked',finds:[],upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
+ state={best:0,classicBest:0,recordVersion:'',runMode:'normal',skill:'none',coins:0,skin:0,owned:[0],sound:true,tapHint:'first',strikeIndicator:true,musicVolume:100,sfxVolume:100,visualEffects:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,legacyHatCount:null,level:1,tutorialDone:false,questStage:'locked',finds:[],upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
 try{
  const saved=JSON.parse(localStorage.getItem(saveKey))
  if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
@@ -73,7 +73,7 @@ state.visualEffects=typeof state.visualEffects==='boolean'?state.visualEffects:t
 state.claimed=Array.isArray(state.claimed)
  ?[...new Set(state.claimed.map(id=>Number.isSafeInteger(id)?legacyTaskIds[id]:id).filter(id=>taskIds.has(id)))]
  :[]
-state.xp=Number.isSafeInteger(state.xp)?Math.max(0,Math.min(state.xp,xpForLevel[4])):0
+state.xp=Number.isSafeInteger(state.xp)?Math.max(0,state.xp):0
 const storedUpgrades=state.upgrades&&typeof state.upgrades==='object'&&!Array.isArray(state.upgrades)?state.upgrades:{}
 state.upgrades={}
 for(const item of upgradeCatalog){
@@ -87,7 +87,16 @@ for(const item of boosterCatalog){
  state.boosters[item.id]=Number.isSafeInteger(count)?Math.max(0,Math.min(99,count)):0
 }
 state.xpVersion=Number.isSafeInteger(state.xpVersion)&&state.xpVersion>0?state.xpVersion:1
-function levelForXP(xp,thresholds=xpForLevel){let level=1;while(level<thresholds.length&&xp>=thresholds[level])level++;return level}
+const xpPerLevel=700
+function xpFloor(level){
+ return level<=5?xpForLevel[level-1]:xpForLevel[4]+(level-5)*xpPerLevel
+}
+function levelForXP(xp,thresholds=xpForLevel){
+ if(thresholds===xpForLevel&&xp>=xpFloor(5))return 5+Math.floor((xp-xpFloor(5))/xpPerLevel)
+ let level=1
+ while(level<thresholds.length&&xp>=thresholds[level])level++
+ return level
+}
 if(state.xpVersion<2){
  const oldLevel=levelForXP(state.xp,legacyXPForLevel)
  if(oldLevel===legacyXPForLevel.length)state.xp=xpForLevel[xpForLevel.length-1]
@@ -99,7 +108,12 @@ if(state.xpVersion<2){
  state.xpVersion=2
 }
 state.level=levelForXP(state.xp)
-function hasHat(i){return hatLevel(i)?state.level>=hatLevel(i):state.owned.includes(i)}
+// 1.0.0 previously awarded these four hats at levels 2–5. Migrate once.
+if(state.legacyHatCount===null)state.legacyHatCount=state.recordVersion===SCORE_VERSION?Math.min(state.level-1,4):0
+if(!Number.isInteger(state.legacyHatCount)||state.legacyHatCount<0||state.legacyHatCount>4)state.legacyHatCount=0
+function hasHat(i){
+ return hatLevel(i)?state.level>=hatLevel(i)||i-levelHatStart<state.legacyHatCount:state.owned.includes(i)
+}
 if(!hasHat(state.skin))state.skin=0
 state.tutorialDone=state.tutorialDone===true||state.hits>0||state.best>0||state.kills>0
 // Records are per release, not per launch. Keep the existing save namespace.
@@ -136,7 +150,7 @@ function repairQuest(){
 }
 save()
 function gainXP(amount){
- let previous=state.level,gained=Math.min(amount,xpForLevel[4]-state.xp)
+ const previous=state.level,gained=amount
  state.xp+=gained
  state.level=levelForXP(state.xp)
  if(game)game.xp+=gained
@@ -365,7 +379,6 @@ function changeAudioLevel(key,delta){
 }
 function showTapHint(g){return state.tapHint==='first'&&g.encounter<=5}
 function motes(){
- if(!state.visualEffects)return
  for(let i=0;i<42;i++){
   let x=(i*.618034%1)*W+9*sin(i+now),y=H-((i*129.1+now*(6+i%10))%H),r=U*(1.4+i%4*.6)
   place(x,y);fade(.57+.36*sin(i+now*2));oval(0,0,r,r,'#fff78b');back()
@@ -397,10 +410,12 @@ function menu(){
    label('Рекорд  '+menuBest,13,2,18);back()
  }
  button(x,y,244,state.runMode==='classic'?'КЛАССИКА':'ИГРАТЬ',start,true,U*(1+.012*sin(4*now)),true)
- const floor=xpForLevel[state.level-1],ceiling=xpForLevel[state.level]||xpForLevel[4],
-       progress=state.level===5?1:(state.xp-floor)/(ceiling-floor),py=T+h*(land?.735:.838)
+ const floor=xpFloor(state.level),ceiling=xpFloor(state.level+1),
+       progress=(state.xp-floor)/(ceiling-floor),py=T+h*(land?.735:.838)
+ const next=hatLevels.findIndex((level,i)=>!hasHat(levelHatStart+i))
+ const reward=next<0?'':' · Ур. '+hatLevels[next]+' '+caps[levelHatStart+next][0]
  place(x,py,U)
- label(state.level===5?'МАКСИМАЛЬНЫЙ УРОВЕНЬ':'УРОВЕНЬ '+state.level+' · '+(state.xp-floor)+' / '+(ceiling-floor)+' XP · '+caps[levelHatStart+state.level-1][0],0,-8,14,white,3,ink,314)
+ label('Ур. '+state.level+' · '+(state.xp-floor)+' / '+(ceiling-floor)+' XP'+reward,0,-8,14,white,3,ink,320)
  box(-75,4,150,8,4,'#102137dc',1.5,ink)
  box(-73,4,146*progress,5,2,'#83ef83')
  back()
@@ -430,7 +445,7 @@ function start(){
  if(shield)state.boosters.shield--
  if(magnet)state.boosters.magnet--
  if(focus)state.boosters.focus--
- game={startLevel:state.level,score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,enemy:null,enemyHP:0,enemyTier:0,enemyVariant:[0,0,0,0],encounter:0,safeSinceDecoy:0,manualStrike:false,decoyFault:false,kills:0,recordBroken:false,phase:'fly',heroAge:0,manualImpact:false,sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus,dew,beaconUntil:beacon?20:0,clockUntil:clock?25:0,forkUntil:fork?30:0,forkCues:fork?5:0,forkSent:false,activeRun:0,coinPopUntil:0,coinPopCash:0,compassUntil:compass?35:0}
+ game={startLevel:state.level,score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,enemy:null,enemyHP:0,enemyTier:0,enemyVariant:[0,0,0,0],encounter:0,safeSinceDecoy:0,manualStrike:false,decoyFault:false,kills:0,recordBroken:false,phase:'fly',heroAge:0,manualImpact:false,sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus,dew,beaconUntil:beacon?20:0,clockUntil:clock?25:0,forkUntil:fork?30:0,forkCues:fork?5:0,forkSent:false,activeRun:0,rewards:[],rewardSide:1,compassUntil:compass?35:0}
  if(shield||magnet||focus||dew||beacon||clock||fork||compass)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
@@ -464,11 +479,21 @@ function takeEnemy(g){
  // Full bosses alone use the existing boss counter and defeat/reward path.
  g.boss=tier===3?type.hp:0
 }
+// Count opponents, not hits. Retries on the same enemy keep its encounter index.
+function openingVelocity(g){
+ const base=enemyVelocity(g.kills,g.run)
+ if(g.startLevel<=1||g.encounter>30)return base
+ const power=clamp((g.startLevel-1)/49,0,1)
+ const ramp=.12+.26*(1-Math.exp(-(g.encounter-1)/4))
+ const tail=clamp((g.encounter-8)/23,0,1)
+ const fade=1-tail*tail*(3-2*tail)
+ return base+Math.min(base*ramp,Math.max(0,20-base))*power*fade
+}
 function wave(){
  let g=game
  if(!g.boss&&g.enemyHP<=0)takeEnemy(g)
  g.phase='fly';g.t=0;g.p=0;g.manualStrike=false;g.manualImpact=false
- g.speed=3.2;g.velocity=enemyVelocity(g.kills,g.run);g.sec=g.speed/g.velocity
+ g.speed=3.2;g.velocity=openingVelocity(g);g.sec=g.speed/g.velocity
  g.dir=g.hits<3?1:Math.random()<.42?-1:1
  g.dist=g.speed;g.offset=0;g.forkSent=false
 }
@@ -483,9 +508,13 @@ function flight(g){
  const age=g.heroAge%(HERO_ASCENT+HERO_DESCENT)
  return age<HERO_ASCENT?1-(1-age/HERO_ASCENT)**2:1-((age-HERO_ASCENT)/HERO_DESCENT)**2
 }
+const coinLifetime=.86
 function showCoinReward(g,cash){
  if(!(cash>0))return
- g.coinPopUntil=g.run+.56;g.coinPopCash=cash
+ // Remember the original hat's height, even after the next enemy spawns.
+ const height=g.boss||g.enemy?.tier===3?228*.79:g.enemy?.tier===2?193*.68:193*.58
+ g.rewards.push({start:g.run,cash,side:g.rewardSide,height})
+ g.rewardSide*=-1
  if(mode==='play'&&state.sound&&screenActive()){
   note(1175,.08,'triangle',.10);note(1760,.15,'sine',.09,.055)
  }
@@ -557,7 +586,7 @@ function impact(manual=true){
   if(g.skill==='mycelium'&&!g.myceliumUsed){g.myceliumUsed=true;g.text+=' · Мицелий'}else g.chain=0
   note(210,.32,'triangle',.16,0,65);native('impact','miss')
  }
- for(let i=0;i<(state.visualEffects?24:0);i++){
+ for(let i=0;i<24;i++){
    let ang=Math.random()*PI*2,power=80+Math.random()*245
    g.sparks.push({x:0,y:0,dx:power*cos(ang),dy:power*sin(ang)-145,age:0,c:g.ok?[white,gold,'#ff8153','#fcff92'][i%4]:'#ff714c',size:3+Math.random()*10})
  }
@@ -572,6 +601,7 @@ function advance(dt,heroDt=dt){
   if(spark.age<.57)g.sparks[survivingSparks++]=spark
  }
  g.sparks.length=survivingSparks
+ while(g.rewards.length&&g.run-g.rewards[0].start>=coinLifetime)g.rewards.shift()
  if(g.phase==='hit')g.dist-=g.velocity*dt
  if(g.phase==='fly'){
     const previousDist=g.dist;g.dist-=g.velocity*dt
@@ -641,10 +671,10 @@ function drawCombo(g,x,y,q){
   return
  }
  label('Серия '+g.chain,x,y,18*q,gold,5*q,ink,122*q)
- const t=g.run,fx=state.visualEffects
+ const t=reduceDangerMotion?0:g.run
  place(x+Math.min(113*q,W*.34),y-9*q,q)
- if(fx){
-  ctx.translate(1.6*sin(t*50)+.7*sin(t*91),1.4*cos(t*57))
+ {
+  if(state.visualEffects&&!reduceDangerMotion)ctx.translate(1.6*sin(t*50)+.7*sin(t*91),1.4*cos(t*57))
   glow(0,-2,45,'#ff5a00d9')
   for(let layer=0;layer<2;layer++){
    const base=layer?8:12
@@ -680,6 +710,16 @@ function gameFrame(){
  const shake=state.visualEffects?g.shake:0
  place(sin(now*157)*u*shake,cos(now*197)*u*shake)
  if(g.boss){ctx.fillStyle='#80026736';ctx.fillRect(0,0,W,H)}
+ // The reward flies out of the action lane, behind the actors and HUD.
+ for(const reward of g.rewards){
+  const t=clamp((g.run-reward.start)/coinLifetime,0,1)
+  const travel=reduceDangerMotion?1:1-(1-t)**4
+  const side=reward.side,room=side>0?R-x:x-L
+  const reach=Math.min(120*u,Math.max(0,room-67*u))
+  const cx=x+side*reach*(.32+.68*travel)
+  const cy=y-u*(reward.height+38+(reduceDangerMotion?79:285*t-175*t*t))
+  rewardCoin(cx,cy,u,t,reward.cash)
+ }
  drawDangerBanner(g)
  
  place(x,fy,u)
@@ -717,7 +757,7 @@ function gameFrame(){
  if(ready&&!hit)glow(x,hy-45*u,96*u,'#fbff72cf')
  hero(x,hy-46*u,.5*u,strikeImpact?.07:sin(g.run*5)*.11,g.run,state.skin,1-squish*.16,strikeImpact&&!g.ok?1:0)
  if(g.pop>0)label(g.text,x,T+(B-T)*.21-(.63-g.pop)*40*u,25*u,g.ok?gold:'#ff9d87',6*u,ink,W*.87)
- if(state.visualEffects)for(let p of g.sparks){place(x+p.x*u,fy+p.y*u,u);fade(1-p.age/.57);star(0,0,p.size,p.c,p.age*8,1,ink,5,.55);back()}
+ for(let p of g.sparks){place(x+p.x*u,fy+p.y*u,u);fade(1-p.age/.57);star(0,0,p.size,p.c,p.age*8,1,ink,5,.55);back()}
  back()
  let q=Math.max(.82,U)
  for(let i=0;i<3;i++)heart(L+(27+i*34)*q,T+32*q,.79*q,g.hp>i)
@@ -748,10 +788,7 @@ function gameFrame(){
  let w=(ready&&!hit?171:333)*U
  if(txt){box(x-w/2,bot-21*U,w,44*U,21*U,ready&&!hit?'#ccfc4f':'#101b36dc',3*U,ink)
  label(txt,x,bot+2*U,(ready&&!hit?27:18)*U,ready&&!hit?ink:white,0,ink,w-16*U)}
- if(g.coinPopUntil>g.run){
-  const t=clamp((g.coinPopUntil-g.run)/.56,0,1),cy=fy-50*u-(1-t)*34*u
-  place(x+48*u,cy);fade(Math.min(1,t*3));coin(0,0,10*u);label('+'+g.coinPopCash,22*u,0,18*u,gold,3*u);back()
- }
+
 }
 function pause(){if(mode==='play')mode='pause'}
 function home(){mode='menu';game=null}
@@ -774,7 +811,7 @@ function panel(){
  let title={settings:'Настройки',skills:'Режим и навыки',tasks:'Задания',quest:'Квест',collection:'Найденное',shop:'Магазин',help:'Как играть',pause:'Пауза',over:game&&game.score>game.record?'Новый рекорд!':'Игра окончена'}[mode]
  menuHeading(title)
  back()
- const sceneTime=state.visualEffects&&!reduceDangerMotion?now:1.55
+ const sceneTime=reduceDangerMotion?1.55:now
  const preview=(kind,yy,scale=1,skin=state.skin)=>menuScene(x,y+yy*s,s*scale,kind,sceneTime,skin)
  const btn=(yy,t,f,p=false,w=257)=>button(x,y+s*yy,w,t,f,p,s)
  const tag=(txt,yy,sz=20,c=white,max=304)=>label(txt,x,y+s*yy,sz*s,c,0,ink,max*s)
@@ -785,7 +822,9 @@ function panel(){
   tag('Серия '+game.best+' · ×'+scoreMultiplier(game.best)+'    Монеты +'+game.coins,-10,19)
   tag('Опыт +'+game.xp+' XP',22,19,gold)
   const eventLines=[]
-  if(state.level>game.startLevel)eventLines.push('Новая шляпка · '+caps[levelHatStart+state.level-2][0])
+  const unlock=hatLevels.findIndex((level,i)=>i>=state.legacyHatCount&&level>game.startLevel&&level<=state.level)
+  if(unlock>=0)eventLines.push('Новая шляпка · '+caps[levelHatStart+unlock][0])
+  else if(state.level>game.startLevel)eventLines.push('Новый уровень · '+state.level)
   if(game.decoyFault)eventLines.push('Ложного проводника нужно пропустить.')
   if(game.pagerFound)eventLines.push('Пейджер: сигнал пойман. Черепаха уже спит.')
   if(game.questInvite)eventLines.push('В лесу снова слышен сигнал. Найди источник точными ударами.')
@@ -821,8 +860,8 @@ function panel(){
   }
   volumeRow('musicVolume','Музыка',-25)
   volumeRow('sfxVolume','Звуковые эффекты',51)
-  tag('Визуальные эффекты',102,14,gold)
-  button(x-82*s,y+140*s,142,state.visualEffects?'Визуал: вкл.':'Визуал: выкл.',()=>{state.visualEffects=!state.visualEffects;save()},false,s)
+  tag('Тряска и звук',102,14,gold)
+  button(x-82*s,y+140*s,142,state.visualEffects?'Тряска: вкл.':'Тряска: выкл.',()=>{state.visualEffects=!state.visualEffects;save()},false,s)
   button(x+82*s,y+140*s,142,state.sound?'Звук: вкл.':'Звук: выкл.',sound,false,s)
   btn(205,'НАЗАД',closeSettings,false,174)
  }else if(mode==='pause'){
@@ -863,7 +902,7 @@ function panel(){
    const owned=hasHat(i),level=hatLevel(i),special=isCollectibleHat(i),price=item[1]
    const hint=level?'Награда за уровень '+level:i===summerHatSkin?'Победи босса 3 раза':'Почини телевизор в квесте'
    tag(special?(owned?'Шляпка уже твоя!':hint):'Меняет цвет шляпки и шарфа',-65,17)
-   info=level&&!owned?'Ещё '+(xpForLevel[level-1]-state.xp)+' XP':owned?'Не влияет на силу удара':special?'Покупать не нужно':'Цена '+price+'   ·   У тебя '+state.coins
+   info=level&&!owned?'Ещё '+(xpFloor(level)-state.xp)+' XP':owned?'Не влияет на силу удара':special?'Покупать не нужно':'Цена '+price+'   ·   У тебя '+state.coins
    caption=owned?(state.skin===i?'НАДЕТО':'НАДЕТЬ'):special?'ЗАКРЫТО':state.coins>=price?'КУПИТЬ ЗА '+price:'Не хватает '+(price-state.coins)
    enabled=owned||!special&&state.coins>=price
    action=()=>{if(!owned&&!buyHat(i)){note(130);return}state.skin=i;save();home()}

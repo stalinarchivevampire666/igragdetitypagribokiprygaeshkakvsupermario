@@ -88,9 +88,9 @@ const letters=[
 'M31 -27L20 -6Q-8 -23 -9 1Q-9 22 21 6L33 27C9 48 -34 39 -33 0Q-32 -52 31 -27Z']
 function logo(x,y,s){
  place(x,y,s,-.048)
- label('лесная аркада',0,-76,32,white,8,ink)
+ // Keep the author's exact wording and order. Only change with explicit approval.
  // ГРИБОБАС fits the original title width at all menu sizes.
- place(0,-2,.75,0,.89)
+ place(0,-42,.75,0,.89)
  for(let layer=0;layer<4;layer++)letters.forEach((d,i)=>{
    let v=i-(letters.length-1)/2
    place(v*66,-2+v*v*1.25+[0,3,-2,2,-2,2,0,-1][i]+[9,7,0,0][layer],1,v*.05)
@@ -107,10 +107,11 @@ function logo(x,y,s){
    back()
  })
  back()
- label('один прыжок решает всё',0,83,25,white,8,ink,396)
+ label('игра где ты типа грибок',0,32,27,white,8,ink,343)
+ label('и прыгаешь как супермарио',0,66,26,white,8,ink,391)
  for(let i of [-1,1]){
-   star(i*164,-68,17,gold,.24,3.8,ink)
-   star(i*188,-89,7,white)
+   star(i*174,28,12,gold,.24,3.8,ink)
+   star(i*190,12,6,white)
  }
  back()
 }

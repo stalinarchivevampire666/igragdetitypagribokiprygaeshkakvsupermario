@@ -39,8 +39,8 @@ jobs:
           set -euo pipefail
           xcrun simctl bootstatus "$SIM_UUID" -b
           xcrun simctl status_bar "$SIM_UUID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
-          grep -Fq 'лесная аркада' Game/forest.js
-          grep -Fq 'один прыжок решает всё' Game/forest.js
+          grep -Fq 'игра где ты типа грибок' Game/forest.js
+          grep -Fq 'и прыгаешь как супермарио' Game/forest.js
           xcodebuild -project TipaGribok.xcodeproj -scheme GameplayCapture \
             -configuration Debug -destination "id=$SIM_UUID" -parallel-testing-enabled NO \
             -derivedDataPath "$RUNNER_TEMP/derived" -resultBundlePath "$RUNNER_TEMP/gameplay.xcresult" \

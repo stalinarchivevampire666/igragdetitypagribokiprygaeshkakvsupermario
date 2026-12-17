@@ -41,7 +41,7 @@ const {chromium}=require('playwright')
    const result=await page.evaluate(()=>{settingsLabels.clear();render()
     const count=zones.length,inside=zones.every(z=>z.x>=L&&z.x<=R&&z.y>=T&&z.y<=B&&target(z.x,z.y)===z)
     const overlap=zones.some((a,i)=>zones.slice(i+1).some(b=>Math.abs(a.x-b.x)<(a.w+b.w)/2&&Math.abs(a.y-b.y)<(a.h+b.h)/2))
-    return {count,inside,overlap,labels:['Подсказка внизу','Индикатор','Выкл.','Музыка','Звуковые эффекты','Визуальные эффекты','Визуал: выкл.','НАЗАД'].every(v=>settingsLabels.has(v))}
+    return {count,inside,overlap,labels:['Подсказка внизу','Индикатор','Выкл.','Музыка','Звуковые эффекты','Тряска и звук','Тряска: выкл.','НАЗАД'].every(v=>settingsLabels.has(v))}
    })
    assert.deepEqual(result,{count:10,inside:true,overlap:false,labels:true})
   }
