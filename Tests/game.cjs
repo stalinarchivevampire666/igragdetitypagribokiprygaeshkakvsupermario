@@ -760,7 +760,7 @@ const comboFrame=(chain,fx)=>{
  drawCombo({chain,run:1},180,93,1)
  return [fire,shake,large]
 }
-assert.deepEqual(comboFrame(44,true),[0,0,''])
+assert.deepEqual(comboFrame(44,true),[0,0,'×9'])
 assert.deepEqual(comboFrame(45,true),[2,1,'×10'])
 assert.deepEqual(comboFrame(50,true),[2,1,'×11'])
 assert.deepEqual(comboFrame(45,false),[2,0,'×10'])

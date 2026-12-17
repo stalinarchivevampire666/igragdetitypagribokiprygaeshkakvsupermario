@@ -285,13 +285,14 @@ function activeEffects(g){
  return rows
 }
 function drawEffects(g,cx,cy,q){
- const effects=activeEffects(g),cols=Math.min(4,effects.length)
+ const effects=activeEffects(g)
  effects.forEach(([id,count],i)=>{
-  const row=Math.floor(i/4),index=i%4,n=Math.min(cols,effects.length-row*4)
-  place(cx+(index-(n-1)/2)*62*q,cy+row*28*q,q)
-  box(-29,-12,58,24,9,'#10233be8',1.5,'#82c9bd')
-  place(-15,0,.5);icon(id);back()
-  label(count,9,1,11,white,2,ink,34)
+  const clock=id==='clock',compass=id==='compass'
+  const value=clock?clockInfo(g)+'с':compass?compassInfo(g).seconds+'с':count
+  place(cx,cy+i*30*q,q)
+  box(-34,-13,68,26,11,'#10233bea',1.5,'#82c9bd')
+  place(-19,0,.61);icon(id);back()
+  label(value,11,1,14,white,2,ink,39)
   back()
  })
 }
@@ -445,7 +446,7 @@ function start(){
  if(shield)state.boosters.shield--
  if(magnet)state.boosters.magnet--
  if(focus)state.boosters.focus--
- game={startLevel:state.level,score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,enemy:null,enemyHP:0,enemyTier:0,enemyVariant:[0,0,0,0],encounter:0,safeSinceDecoy:0,manualStrike:false,decoyFault:false,kills:0,recordBroken:false,phase:'fly',heroAge:0,manualImpact:false,sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus,dew,beaconUntil:beacon?20:0,clockUntil:clock?25:0,forkUntil:fork?30:0,forkCues:fork?5:0,forkSent:false,activeRun:0,rewards:[],rewardSide:1,compassUntil:compass?35:0}
+ game={startLevel:state.level,score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,enemy:null,enemyHP:0,enemyTier:0,enemyVariant:[0,0,0,0],encounter:0,safeSinceDecoy:0,manualStrike:false,decoyFault:false,kills:0,recordBroken:false,phase:'fly',heroAge:0,manualImpact:false,sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus,dew,beaconUntil:beacon?20:0,clockUntil:clock?25:0,forkUntil:fork?30:0,forkCues:fork?5:0,forkSent:false,activeRun:0,rewards:[],rewardSide:-1,compassUntil:compass?35:0}
  if(shield||magnet||focus||dew||beacon||clock||fork||compass)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
@@ -571,7 +572,7 @@ function impact(manual=true){
   g.preciseStreak=perf?g.preciseStreak+1:0
   if(g.skill==='collector'&&g.preciseStreak===3){cash++;g.preciseStreak=0}
   let leveled=gainXP((perf?2:state.hits%4===0?1:0)+(king?12:0))
-  g.score+=pts;g.coins+=cash;state.coins+=cash;showCoinReward(g,cash);const keyRecord=recordKey(),newRecord=g.score>state[keyRecord]&&!g.recordBroken;if(newRecord)g.recordBroken=true;state[keyRecord]=Math.max(state[keyRecord],g.score)
+  g.lastPointsAt=g.run;g.score+=pts;g.coins+=cash;state.coins+=cash;showCoinReward(g,cash);const keyRecord=recordKey(),newRecord=g.score>state[keyRecord]&&!g.recordBroken;if(newRecord)g.recordBroken=true;state[keyRecord]=Math.max(state[keyRecord],g.score)
   g.text=(king?'Босс повержен!':perf?'В яблочко!':'Бум!')+'  +'+pts+(leveled?'  Уровень '+state.level+'!':'')+(newRecord?' · РЕКОРД!':'')+(g.questInvite?' · Новый квест!':'')+(g.questBossFound?' · Телевизор ждёт ремонта':'')+(g.summerHatFound?' · Шляпка найдена!':'')
   note(130,.18,'sine',.25,0,42);let key=440*2**(Math.min(12,g.chain)/12)
   note(key,.16,'triangle',.18,.03);if(perf||king)note(key*1.5,.25,'sine',.09,.12)
@@ -632,20 +633,48 @@ function unlockMeters(g){
   tier?{name:'Мобы',value:clamp((g.score-previous.score)/(tier.score-previous.score),0,1),detail:tier.hp+' HP · '+tier.variants[0].name+' · '+Math.max(0,tier.score-g.score)+' оч.'}:{name:'Мобы',value:1,detail:'Все открыты'}
  ]
 }
+function meterScale(){return Math.min((R-L)/390,(B-T)/430,1.22)}
 function drawUnlockMeters(g){
- const width=Math.min(184,(R-L-22)/2),x=(L+R)/2,y=B-28*Math.max(.8,U),s=Math.max(.72,Math.min(U,1)),gap=7
+ const s=meterScale(),cx=(L+R)/2
  unlockMeters(g).forEach(({name,value,detail},i)=>{
-  const left=x+(i===0?-width-gap/2:gap/2)
-  box(left,y-14*s,width,36*s,7*s,'#101b35e8',1.5,'#778a9e')
-  label(name+' '+Math.floor(value*100)+'%',left+width/2,y-6*s,10*s,white,0,ink,width-8)
-  label(detail,left+width/2,y+5*s,9*s,'#d3e9e6',0,ink,width-8)
-  box(left+5,y+13*s,width-10,4*s,2*s,'#405268')
-  if(value>0)box(left+5,y+13*s,(width-10)*value,4*s,2*s,i===0?'#76e9c0':'#ffcf59')
+  const mint=!i,light=mint?'#b4ff93':'#ffdf67',rim=mint?'#52d39f':'#ff993c'
+  place(cx+(i?95:-95)*s,B-38*s,s)
+  box(-91,-25,182,56,17,'#10182d',3)
+  box(-91,-28,182,54,17,grad(-28,26,mint?'#12685e':'#8d443a','#11273e'),3)
+  box(-88,-25,176,48,14,null,1.6,rim)
+  // Two enamel badges, one for the forest and one for the enemy roster.
+  place(-65,-3)
+  oval(0,0,20,20,grad(-20,20,light,rim),2.6)
+  oval(0,0,17,17,mint?'#16636b':'#6a3031',1.5,white)
+  if(mint){
+   line(0,3,0,13,'#eba14d',5)
+   paint('M0 -16L-10 -3H-6L-14 8Q0 14 14 8L6 -3H10Z','#35c065',2)
+   paint('M0 -14L-9 -3L0 -5L8 -3Z','#c6ff6e')
+   paint('M0 -5L-10 6L0 4L9 6Z','#8eed4e')
+  }else{
+   oval(0,6,12,10,'#ffc177',2)
+   paint('M-14 1L-9 -10Q0 -17 9 -10L14 1Z','#ce5335',2)
+   box(-16,-3,32,6,3,'#ffb83d',2)
+   oval(-5,7,1.7,2.7,ink);oval(5,7,1.7,2.7,ink)
+   star(0,-8,5,white,0,0,ink,5,.5)
+  }
+  back()
+  label(name,-10,-14,15,white,2,ink,62)
+  label(Math.floor(value*100)+'%',59,-14,15,light,2,ink,42)
+  label(detail,19,1,12,white,1.5,ink,120)
+  box(-41,10,122,10,5,'#08182b',1.6,ink)
+  if(value>0){
+   const fill=Math.max(2,118*value)
+   box(-39,12,fill,6,3,grad(12,18,light,mint?'#38dc8a':'#ffa21f'))
+   if(fill>7)line(-36,13,fill-42,13,'#ffffcd',1)
+  }
+  if(value===1)star(76,15,7,white,.2,1.4,rim)
+  back()
  })
 }
 function dangerBannerLayout(){
  const w=R-L,h=B-T
- return {x:(L+R)/2,y:T+.42*h,scale:Math.min(w/390,h/510,1.2)}
+ return {x:(L+R)/2,y:T+.42*h,scale:Math.min(w/510,h/510,1.2)}
 }
 function drawDangerBanner(g){
  if(!enemyDanger(g))return
@@ -663,24 +692,65 @@ function drawDangerBanner(g){
  label('ПРОПУСТИ, ЧТОБЫ ВЫЖИТЬ',0,18,15,'#ffe5d8',2,'#6e1a2d',273)
  back()
 }
+function scorePulse(g){
+ const age=g.run-g.lastPointsAt
+ return !reduceDangerMotion&&age>=0&&age<.34?sin(PI*Math.sqrt(age/.34))**2:0
+}
+function drawRunHUD(g){
+ const w=R-L,h=B-T,wide=w/h>1.3
+ const q=Math.min(w/(wide?705:390),h/(wide?408:660),1.45)
+ const x=L+94*q,pulse=scorePulse(g)
+ const shake=state.visualEffects?pulse:0
+ place(x,T+58*q,q)
+ box(-86,-50,172,108,22,'#071d38ce',2,'#83dec7')
+ place(3*shake*sin(97*g.run),-13+2*shake*cos(73*g.run))
+ label(g.score,0,0,54+11*pulse,pulse>.5?'#fff9a4':white,6,ink,154)
+ back()
+ label('Рекорд: '+state[recordKey()],0,26,16,gold,2,ink,150)
+ if(g.chain)label('Серия  '+g.chain,0,46,15,white,2,ink,150)
+ else label('Уровень  '+state.level,0,46,15,white,2,ink,150)
+ back()
+ for(let i=0;i<3;i++)heart(x+(i-1)*38*q,T+137*q,.84*q,g.hp>i)
+ drawCombo(g,wide?x:L+250*q,T+(wide?224:88)*q,q)
+ roundBtn(R-36*q,T+35*q,'pause',pause,Math.max(.78,q))
+ drawEffects(g,R-41*q,T+84*q,q)
+ if(g.pop>0&&!enemyDanger(g)){
+  const cx=wide?(L+R)/2:L+(w-74*q)/2
+  const cy=wide?T+37*q:T+178*q
+  const max=wide?w-380*q:w-94*q
+  const parts=g.text.split(' · ')
+  label(parts[0],cx,cy,24*q,g.ok?gold:'#ff9d87',5*q,ink,max)
+  if(parts.length>1)label(parts.slice(1).join(' · '),cx,cy+24*q,16*q,white,4*q,ink,max)
+ }
+ if(g.signalTime>0&&!enemyDanger(g)){
+  const sx=wide?x:L+58*q,sy=T+(wide?280:226)*q
+  star(sx-40*q,sy,11*q,gold,now*1.8,2,ink,4,.45)
+  label('СИГНАЛ',sx+7*q,sy,14*q,gold,3*q,ink,72*q)
+ }
+ drawUnlockMeters(g)
+}
 function drawCombo(g,x,y,q){
  if(!g.chain)return
  const mult=scoreMultiplier(g.chain)
- if(mult<10){
-  label('Серия '+g.chain+'  ·  ×'+mult,x,y,18*q,gold,5*q,ink,W*.8)
-  return
- }
- label('Серия '+g.chain,x,y,18*q,gold,5*q,ink,122*q)
+ const pulse=scorePulse(g)*(g.chain%5===0?1:.35)
  const t=reduceDangerMotion?0:g.run
- place(x+Math.min(113*q,W*.34),y-9*q,q)
+ const size=mult>=10?1.44+.19*pulse:1+.16*pulse
+ place(x,y,q*size)
+ if(state.visualEffects&&!reduceDangerMotion&&(pulse>0||mult>=10)){
+  const shake=(mult>=10?.7:0)+pulse*2
+  ctx.translate(shake*sin(t*53),shake*cos(t*67))
+ }
+ if(mult<10){
+  label('×'+mult,0,0,35,gold,6,ink,96)
+  back();return
+ }
  {
-  if(state.visualEffects&&!reduceDangerMotion)ctx.translate(1.6*sin(t*50)+.7*sin(t*91),1.4*cos(t*57))
   glow(0,-2,45,'#ff5a00d9')
   for(let layer=0;layer<2;layer++){
    const base=layer?8:12
    ctx.beginPath();ctx.moveTo(-35,base)
    for(let i=0;i<7;i++){
-    const a=t*8+i*2.4,dx=-35+10*i,tip=-15-(layer?0:10)-9*sin(a)-8*cos(i-3)
+    const a=t*8+i*2.4,dx=-35+10*i,tip=-15-(layer?0:10)-9*sin(a)-8*cos(i-3)-8*pulse
     ctx.quadraticCurveTo(dx-1,-7,dx+5+4*sin(a*.7),tip)
     ctx.quadraticCurveTo(dx+6,-6,dx+10,-9+4*cos(a))
    }
@@ -715,7 +785,7 @@ function gameFrame(){
   const t=clamp((g.run-reward.start)/coinLifetime,0,1)
   const travel=reduceDangerMotion?1:1-(1-t)**4
   const side=reward.side,room=side>0?R-x:x-L
-  const reach=Math.min(120*u,Math.max(0,room-67*u))
+  const reach=Math.min(140*u,Math.max(0,room-67*u))
   const cx=x+side*reach*(.32+.68*travel)
   const cy=y-u*(reward.height+38+(reduceDangerMotion?79:285*t-175*t*t))
   rewardCoin(cx,cy,u,t,reward.cash)
@@ -756,35 +826,16 @@ function gameFrame(){
  if(state.strikeIndicator&&g.beaconUntil>g.run&&ready&&!hit){glow(x,fy-18*u,55*u,'#ffd888bb');oval(x,fy,17*u,7*u,null,3*u,'#ffeb91')}
  if(ready&&!hit)glow(x,hy-45*u,96*u,'#fbff72cf')
  hero(x,hy-46*u,.5*u,strikeImpact?.07:sin(g.run*5)*.11,g.run,state.skin,1-squish*.16,strikeImpact&&!g.ok?1:0)
- if(g.pop>0)label(g.text,x,T+(B-T)*.21-(.63-g.pop)*40*u,25*u,g.ok?gold:'#ff9d87',6*u,ink,W*.87)
  for(let p of g.sparks){place(x+p.x*u,fy+p.y*u,u);fade(1-p.age/.57);star(0,0,p.size,p.c,p.age*8,1,ink,5,.55);back()}
  back()
- let q=Math.max(.82,U)
- for(let i=0;i<3;i++)heart(L+(27+i*34)*q,T+32*q,.79*q,g.hp>i)
- label(g.score,x,T+37*q,42*q,white,8*q)
- label('Рекорд: '+state[recordKey()],x,T+68*q,15*q,gold,3*q)
- drawCombo(g,x,T+93*q,q)
- drawEffects(g,x,T+118*q,q)
- const clock=clockInfo(g),nextLocation=compassInfo(g)
- if(clock!==null||nextLocation){
-  const infoY=T+(activeEffects(g).length>4?172:145)*q
-  if(clock!==null)label('До резкого темпа: '+clock+' с',x,infoY,12*q,'#fff2a9',3*q,ink,W*.86)
-  if(nextLocation)label(nextLocation.name+' · ещё '+nextLocation.seconds+' с',x,infoY+(clock!==null?17*q:0),12*q,'#b8f5ed',3*q,ink,W*.86)
- }
- roundBtn(R-35*q,T+35*q,'pause',pause,q)
- drawUnlockMeters(g)
- let bot=Math.min(H*.78+(B-H*.78)*.51,B-42*Math.max(.8,U)-23*U-6)
+ drawRunHUD(g)
+ const bot=B-70*meterScale()-28*U
+ let txt=g.enemy?.decoy||!showTapHint(g)?'':hit?(g.ok?'Ещё!':'Попробуй снова'):ready?(perfect?'БЕЙ!':'ЖМИ!'):!state.tutorialDone?'Жми, когда шляпа под тобой':''
+ const nameY=txt?bot-39*U:bot+3*U
  if(g.enemy&&g.enemy.tier>0){
   const name=(g.enemy.tier===3?'БОСС · ':g.enemy.tier===2?'МИНИ-БОСС · ':'')+g.enemy.name
-  label(name,x,bot-50*U,16*U,g.enemy.color,4*U,ink,W*.88)
-  label('HP '+g.enemyHP+' / '+g.enemy.hp,x,bot-27*U,18*U,white,4*U)
+  label(name+'   '+g.enemyHP+'/'+g.enemy.hp+' HP',x,nameY,17*U,white,4*U,ink,(R-L)*.89)
  }
- if(g.signalTime>0){
-  let pulse=.78+.22*sin(now*24)
-  place(L+44*U,T+130*U,pulse);star(0,0,13,gold,now*1.8,2,ink,4,.45);back()
-  label('СИГНАЛ',L+92*U,T+130*U,13*U,gold,3*U,ink,92*U)
- }
- let txt=g.enemy?.decoy||!showTapHint(g)?'':hit?(g.ok?'Ещё!':'Попробуй снова'):ready?(perfect?'БЕЙ!':'ЖМИ!'):!state.tutorialDone?'Жми, когда шляпа под тобой':''
  let w=(ready&&!hit?171:333)*U
  if(txt){box(x-w/2,bot-21*U,w,44*U,21*U,ready&&!hit?'#ccfc4f':'#101b36dc',3*U,ink)
  label(txt,x,bot+2*U,(ready&&!hit?27:18)*U,ready&&!hit?ink:white,0,ink,w-16*U)}
