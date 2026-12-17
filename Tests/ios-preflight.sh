@@ -23,6 +23,11 @@ xcodebuild -project TipaGribok.xcodeproj -scheme TipaGribok \
 app="$derived/Build/Products/Release-iphonesimulator/TipaGribok.app"
 plist="$app/Info.plist"
 test -f "$plist"
+plutil -lint "$app/PrivacyInfo.xcprivacy"
+test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = 1.0.0
+test "$(plutil -extract CFBundleVersion raw "$plist")" = 1
+test "$(plutil -extract UISupportedInterfaceOrientations.0 raw "$plist")" = UIInterfaceOrientationPortrait
+test -s "$app/Assets.car"
 id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")
 executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")
 test -x "$app/$executable"

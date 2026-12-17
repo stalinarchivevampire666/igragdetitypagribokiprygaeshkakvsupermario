@@ -1,4 +1,4 @@
-name: Verify 0.8 candidate offline and on iPhone simulator
+name: Verify GRIBOBAS RC1 offline and on iPhone simulator
 on:
   pull_request:
     branches: [main]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   gameplay:
-    if: github.head_ref == 'review/0.8-candidate-qa' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.head_ref == 'release/1.0.0-rc1' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -14,6 +14,8 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - name: Verify Release build, version and privacy manifest
+        run: bash Tests/ios-preflight.sh
       - name: Choose an available large iPhone
         id: sim
         run: |
@@ -60,9 +62,13 @@ jobs:
           (cd capture && shasum -a 256 01-menu.png 02-opening-run.png > SHA256SUMS)
           cat capture/provenance.txt capture/SHA256SUMS
           test -s capture/01-menu.png && test -s capture/02-opening-run.png
-          printf 'Native opening-run checks passed. PNGs remain on the temporary runner.\n' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GRIBOBAS-RC1-simulator
+          path: capture/
+          retention-days: 7
   offline-package:
-    if: github.head_ref == 'review/0.8-candidate-qa' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.head_ref == 'release/1.0.0-rc1' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -70,18 +76,20 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: |
           npm install --no-save --no-package-lock playwright@1.58.2
           npx playwright install --with-deps chromium
-      - name: Verify the stand-alone Local Library / Local Vibe entry point
-        run: |
-          set -euo pipefail
-          node Tests/game.cjs
-          archive=$(python3 Tests/package-local-vibe.py | tail -n 1)
-          unzip -q "$archive" -d "$RUNNER_TEMP/gribobas-candidate"
-          node Tests/verify-08-candidate-browser.cjs "$RUNNER_TEMP/gribobas-candidate/index.html"
-          printf 'Candidate source: %s\n' "$(git rev-parse HEAD)"
-          sha256sum "$archive" "$RUNNER_TEMP/gribobas-candidate/index.html"
+      - name: Verify migration and offline gameplay
+        run: bash Tests/release-check.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GRIBOBAS-RC1-offline
+          retention-days: 7
+          path: |
+            dist/*.zip
+            dist/*.html
+            dist/SHA256SUMS.txt

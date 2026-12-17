@@ -349,6 +349,8 @@ assert.match(index, /rel="manifest" href="\.\/manifest\.webmanifest"/)
 assert.match(index, /serviceWorker\.register\("\.\/service-worker\.js"\)/)
 const precache = serviceWorker.match(/const CORE_ASSETS = (\[[\s\S]*?\]);/)
 assert.ok(precache, 'service worker must declare its offline precache')
+assert.ok(JSON.parse(precache[1]).includes('./bold.ttf'))
+assert.equal(manifest.name, index.match(/<title>([^<]+)/)[1])
 for (const asset of JSON.parse(precache[1])) {
   const file = asset === './' ? 'index.html' : asset.slice(2)
   assert.ok(fs.existsSync(gameRoot + file), `offline asset missing: ${asset}`)
@@ -379,7 +381,7 @@ async function testOfflineUpgrade(){
   }
  }
  cacheData.set('gribobas-beta-0.2.0',createCache())
- cacheData.set('gribobas-beta-0.7.0',createCache())
+ cacheData.set('gribobas-0.7.0-release',createCache())
  const savedProgress=JSON.stringify({coins:42,xp:80,hits:15,owned:[0,2]})
  const storage=new Map([['tipa-gribok-1',savedProgress]])
  let skipped=false,claimed=false
@@ -403,7 +405,7 @@ async function testOfflineUpgrade(){
  assert.equal(skipped,true)
  await dispatch('activate',{})
  assert.equal(claimed,true)
- assert.deepEqual(await caches.keys(),['gribobas-0.7.0-release'])
+ assert.deepEqual(await caches.keys(),['gribobas-1.0.0-rc1'])
  assert.equal(storage.get('tipa-gribok-1'),savedProgress)
  let offlineResponse
  handlers.fetch({
@@ -415,7 +417,7 @@ async function testOfflineUpgrade(){
 }
 
 testOfflineUpgrade().then(
- ()=>console.log('OK: 0.2-to-0.7 cache upgrade, offline launch and saved progress preservation'),
+ ()=>console.log('OK: 0.2 and 0.7 to 1.0 cache upgrade, offline launch and saved progress preservation'),
  error=>{console.error(error);process.exitCode=1}
 )
 
@@ -462,7 +464,7 @@ assert.equal(state.boosters.dew,0);assert.equal(state.boosters.beacon,0)
 `,shopReload.context)
 console.log('OK: shop designs, collectible gates, new effects, classic and persistence')
 
-const toolsShop=makeContext({coins:19,sound:false,owned:[0,2,12],skin:12,hits:17,recordVersion:'0.7.0'})
+const toolsShop=makeContext({coins:19,sound:false,owned:[0,2,12],skin:12,hits:17,recordVersion:'1.0.0'})
 vm.runInNewContext(runnableScript+`
 assert.equal(state.skin,0);assert.equal(JSON.stringify(state.owned),'[0,2]')
 assert.equal(buyBooster('clock'),true);assert.equal(state.coins,14)
@@ -495,7 +497,7 @@ assert.equal(state.coins,0);assert.equal(state.xp,0);assert.equal(state.hits,17)
 `,toolsShop.context)
 console.log('OK: new shop timing tools, cue mute/decoys, expiry and preserved old cosmetics')
 
-const settingsProfile=makeContext({sound:false,best:55,coins:40,musicVolume:-9,sfxVolume:172,tapHint:'bad',visualEffects:'bad',recordVersion:'0.7.0'})
+const settingsProfile=makeContext({sound:false,best:55,coins:40,musicVolume:-9,sfxVolume:172,tapHint:'bad',visualEffects:'bad',recordVersion:'1.0.0'})
 vm.runInNewContext(runnableScript+`
 assert.equal(state.tapHint,'first');assert.equal(state.musicVolume,0);assert.equal(state.sfxVolume,100);assert.equal(state.visualEffects,true);assert.equal(state.best,55);assert.equal(state.coins,40)
 assert.equal(channelVolume('sfx'),0);assert.equal(channelVolume('music'),0);state.sound=true
@@ -518,14 +520,14 @@ console.log('OK: hint modes, settings persistence, independent sound and reduced
 
 const priorRelease = makeContext({recordVersion:'0.6.0',best:420,classicBest:180,coins:99,skin:1,owned:[0,1],sound:false,hits:15,kills:15,bosses:3,xp:420,xpVersion:2,questStage:'done',finds:['pager-x10']})
 vm.runInNewContext(runnableScript+`
-assert.equal(state.best,0);assert.equal(state.classicBest,0);assert.equal(state.recordVersion,'0.7.0')
+assert.equal(state.best,0);assert.equal(state.classicBest,0);assert.equal(state.recordVersion,'1.0.0')
 assert.equal(state.coins,99);assert.equal(state.xp,420);assert.equal(state.skin,1);assert.ok(state.owned.includes(1));assert.equal(state.questStage,'done');assert.ok(state.finds.includes('pager-x10'));assert.equal(state.tutorialDone,true)
 start();game.dist=0;impact();assert.ok(state.best>0)
 state.runMode='classic';start();game.dist=0;impact();assert.ok(state.classicBest>0)
 `,priorRelease.context)
 const restored = makeContext(priorRelease.values.get('tipa-gribok-1'))
 vm.runInNewContext(runnableScript+`
-assert.ok(state.best>0);assert.ok(state.classicBest>0);assert.equal(state.recordVersion,'0.7.0')
+assert.ok(state.best>0);assert.ok(state.classicBest>0);assert.equal(state.recordVersion,'1.0.0')
 `,restored.context)
 console.log('OK: both records reset on version change but survive reloads of the same version')
 

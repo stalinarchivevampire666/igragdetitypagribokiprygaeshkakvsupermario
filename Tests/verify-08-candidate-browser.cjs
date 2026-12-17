@@ -23,7 +23,7 @@ async function test(browser, url, viewport) {
     page.on('request', request => { if (/^https?:/.test(request.url())) network.push(request.url()) })
     page.on('pageerror', err => errors.push(err.message))
     await page.goto(url)
-    assert.equal(await page.locator('#build-version').textContent(), 'v0.7.0')
+    assert.equal(await page.locator('#build-version').textContent(), 'v1.0.0')
     assert.match(await page.locator('#game').getAttribute('aria-label'), /Лесная аркада/)
     await page.waitForFunction(() => __candidatePainted.has('лесная аркада') &&
       __candidatePainted.has('один прыжок решает всё') &&
@@ -44,7 +44,7 @@ async function test(browser, url, viewport) {
 
 async function main() {
   assert(process.argv[2], 'Usage: node verify-08-candidate-browser.cjs extracted/index.html')
-  const browser = await chromium.launch({ headless: true })
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
   try {
     for (const [width, height] of [[390, 844], [844, 390]]) {
       await test(browser, pathToFileURL(process.argv[2]).href, { width, height })

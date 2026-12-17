@@ -16,11 +16,11 @@ if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
     cli.error('version must be numeric major.minor.patch')
 if expected_version and version != expected_version:
     cli.error(f'archive version {version} does not match game version {expected_version}')
-out = root / 'dist' / f'GRIBOBAS-{version}-Local-Vibe.zip'
+out = root / 'dist' / f'GRIBOBAS-{version}-RC1-Local-Vibe.zip'
 out.parent.mkdir(exist_ok=True)
 html = (game / 'index.html').read_text(encoding='utf-8')
 html = re.sub(r'<link rel="(?:manifest|apple-touch-icon|icon)"[^>]*>', '', html)
-html = re.sub(r'<title>[^<]+</title>', f'<title>ГРИБОБАС {version}</title>', html)
+html = re.sub(r'<title>[^<]+</title>', f'<title>ГРИБОБАС {version} RC1</title>', html)
 font = base64.b64encode((game / 'bold.ttf').read_bytes()).decode('ascii')
 html = html.replace('url(bold.ttf)', 'url(data:font/ttf;base64,' + font + ')')
 for name in ('art.js', 'forest.js', 'game.js'):
@@ -34,7 +34,7 @@ assert count == 1
 badge = f'''<span id="build-version" style="position:fixed;z-index:20;right:12px;bottom:max(8px,env(safe-area-inset-bottom));padding:2px 6px;border-radius:6px;background:#102137;color:#fff;font:12px system-ui;pointer-events:none">v{version}</span>'''
 html = html.replace('</body>', badge + '</body>')
 assert 'serviceWorker' not in html and 'id="build-version"' in html
-readme = f'ГРИБОБАС {version}\nРаспакуйте ZIP и импортируйте index.html в существующий проект Local Vibe, если он позволяет заменить файл. Не удаляйте прежний проект с сохранениями; если приложение создало новый проект с отдельным хранилищем, перенос прогресса надо проверять отдельно. В главном меню должна быть метка v{version}.\n'
+readme = f'ГРИБОБАС {version} RC1\nРаспакуйте ZIP и импортируйте index.html в существующий проект Local Vibe, если он позволяет заменить файл. Не удаляйте прежний проект с сохранениями; если приложение создало новый проект с отдельным хранилищем, перенос прогресса надо проверять отдельно. В главном меню должна быть метка v{version}.\n'
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
     for name, contents in (('index.html', html), ('README.txt', readme), ('OFL.txt', (game / 'OFL.txt').read_text(encoding='utf-8'))):
         info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
