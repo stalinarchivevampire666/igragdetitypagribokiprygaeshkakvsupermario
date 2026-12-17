@@ -346,8 +346,26 @@ console.log('OK: one-time pager and third-boss rewards')
 
 const gameRoot = __dirname + '/../Game/'
 const index = fs.readFileSync(gameRoot + 'index.html', 'utf8')
+const i18nSource = fs.readFileSync(gameRoot + 'i18n.js', 'utf8')
 const manifest = JSON.parse(fs.readFileSync(gameRoot + 'manifest.webmanifest', 'utf8'))
 const serviceWorker = fs.readFileSync(gameRoot + 'service-worker.js', 'utf8')
+function loadI18n(savedLanguage){
+ const stored=new Map(savedLanguage===undefined?[]:[['gribobas.language',savedLanguage]])
+ const document={documentElement:{},querySelector(){return null}}
+ const window={}
+ vm.runInNewContext(i18nSource,{
+  localStorage:{getItem(key){return stored.get(key)||null},setItem(key,value){stored.set(key,value)}},
+  document,window
+ })
+ return {i18n:window.GribI18n,document}
+}
+const defaultI18n=loadI18n()
+assert.equal(defaultI18n.i18n.getLanguage(),'ru')
+assert.equal(defaultI18n.document.documentElement.lang,'ru')
+assert.equal(defaultI18n.i18n.t('play'),'ИГРАТЬ')
+assert.equal(loadI18n('en').i18n.getLanguage(),'en')
+assert.equal(loadI18n('fr').i18n.getLanguage(),'fr')
+console.log('OK: Russian default language and saved language preference')
 assert.ok(fs.existsSync(__dirname + '/../Screenshots/gameplay-v0.3.png'))
 for (const shot of ['quest','collection','quiet-yard','pager']) assert.ok(fs.existsSync(__dirname + '/../Screenshots/v0.5-'+shot+'.png'))
 assert.equal(manifest.display, 'standalone')

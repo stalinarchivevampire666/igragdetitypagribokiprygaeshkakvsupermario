@@ -26,7 +26,7 @@ html = re.sub(r'<link rel="(?:manifest|apple-touch-icon|icon)"[^>]*>', '', html)
 html = re.sub(r'<title>[^<]+</title>', f'<title>ГРИБОБАС {version}</title>', html)
 font = base64.b64encode((game / 'bold.ttf').read_bytes()).decode('ascii')
 html = html.replace('url(bold.ttf)', 'url(data:font/ttf;base64,' + font + ')')
-for name in ('art.js', 'forest.js', 'game.js'):
+for name in ('i18n.js', 'art.js', 'forest.js', 'game.js'):
     needle = f'<script src="{name}"></script>'
     assert html.count(needle) == 1, name
     source = (game / name).read_text(encoding='utf-8')

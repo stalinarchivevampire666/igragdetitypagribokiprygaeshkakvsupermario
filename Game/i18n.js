@@ -121,7 +121,7 @@ const extra={
 }
 const dictionaries={en,ru}
 for(const [code,values] of [...Object.entries(common),...Object.entries(extra)])dictionaries[code]={...en,...values}
-let code='en'
+let code='ru'
 try{
  const saved=localStorage.getItem('gribobas.language')
  if(saved&&locales.some(([id])=>id===saved))code=saved
