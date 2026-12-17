@@ -23,7 +23,7 @@ async function test(browser, url, viewport) {
     page.on('request', request => { if (/^https?:/.test(request.url())) network.push(request.url()) })
     page.on('pageerror', err => errors.push(err.message))
     await page.goto(url)
-    assert.equal(await page.locator('#build-version').textContent(), 'v1.0.0')
+    assert.equal(await page.locator('#build-version').textContent(), 'v1.0.1')
     assert.match(await page.locator('#game').getAttribute('aria-label'), /^ГРИБОБАС игра где ты типа грибок и прыгаешь как супермарио[.]/)
     assert.equal(await page.evaluate(() => letters.length), 'ГРИБОБАС'.length)
     await page.waitForFunction(() => __candidatePainted.has('игра где ты типа грибок') &&

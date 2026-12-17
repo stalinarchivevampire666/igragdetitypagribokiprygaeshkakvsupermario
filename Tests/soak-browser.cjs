@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 const url=pathToFileURL(path.resolve(process.argv[2])).href;
-const version=process.argv[3]||'1.0.0';
+const version=process.argv[3]||'1.0.1';
 (async()=>{
 const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-gpu']});
 try{

@@ -20,7 +20,7 @@ const {chromium}=require('playwright')
   const url=pathToFileURL(path.resolve(process.argv[2])).href
   await page.goto(url)
   const badge=page.locator('#build-version')
-  const version=fs.readFileSync(path.resolve(__dirname,'../Game/game.js'),'utf8').match(/^const SCORE_VERSION='([^']+)'$/m)[1]
+  const version=fs.readFileSync(path.resolve(__dirname,'../Game/game.js'),'utf8').match(/^const RELEASE_VERSION='([^']+)'$/m)[1]
   assert.equal(await badge.innerText(),'v'+version)
   assert.equal(await badge.isVisible(),true)
   await page.keyboard.press('Space')

@@ -1,4 +1,4 @@
-const CACHE_NAME = "gribobas-1.0.0-gold";
+const CACHE_NAME = "gribobas-1.0.1-gold";
 const CORE_ASSETS = [
   "./",
   "./index.html",

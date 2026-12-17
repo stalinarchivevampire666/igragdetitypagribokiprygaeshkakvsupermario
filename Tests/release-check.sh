@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # From the repository root, with Playwright and Chromium installed.
 set -euo pipefail
-export GRIBOBAS_VERSION=1.0.0
+export GRIBOBAS_VERSION=1.0.1
 node Tests/game.cjs
 node Tests/pwa-browser.cjs
 archive=$(python3 Tests/package-local-vibe.py --version "$GRIBOBAS_VERSION")

@@ -12,7 +12,7 @@ const locales=[
 ]
 const en={
  game:'GRIBOBAS - KING OF MUSHROOMS',subtitle1:'mushroom game',subtitle2:'jump like in super mario',
- record:'Record',play:'PLAY',classic:'CLASSIC',hats:'Hats',tasks:'Quests',quest:'Quest',finds:'Finds',rules:'Rules',
+ record:'Record',accuracy:'Accuracy',play:'PLAY',classic:'CLASSIC',hats:'Hats',tasks:'Quests',quest:'Quest',finds:'Finds',rules:'Rules',
  modeSkills:'Mode / skills',settings:'Settings',language:'Language',search:'Search',selected:'Selected',
  shop:'Shop',skills:'Mode and skills',collection:'Finds',help:'How to play',pause:'Pause',over:'Game over',newRecord:'New record!',
  back:'BACK',menu:'Menu',again:'PLAY AGAIN',share:'Share',copied:'Copied',score:'Score',series:'Combo',coins:'Coins',
@@ -43,7 +43,7 @@ const en={
 }
 const ru={
  game:'ГРИБОБАС',subtitle1:'игра где ты типа грибок',subtitle2:'и прыгаешь как супермарио',
- record:'Рекорд',play:'ИГРАТЬ',classic:'КЛАССИКА',hats:'Шляпки',tasks:'Задания',quest:'Квест',finds:'Находки',rules:'Правила',
+ record:'Рекорд',accuracy:'Точность',play:'ИГРАТЬ',classic:'КЛАССИКА',hats:'Шляпки',tasks:'Задания',quest:'Квест',finds:'Находки',rules:'Правила',
  modeSkills:'Режим / навыки',settings:'Настройки',language:'Язык',search:'Поиск',selected:'Выбран',
  shop:'Магазин',skills:'Режим и навыки',collection:'Найденное',help:'Как играть',pause:'Пауза',over:'Игра окончена',newRecord:'Новый рекорд!',
  back:'НАЗАД',menu:'В меню',again:'ЕЩЁ РАЗ',share:'Поделиться',copied:'Скопировано',score:'Счёт',series:'Серия',coins:'Монеты',
