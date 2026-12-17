@@ -5,6 +5,7 @@ const CORE_ASSETS = [
   "./manifest.webmanifest",
   "./icon.png",
   "./bold.ttf",
+  "./i18n.js",
   "./art.js",
   "./forest.js",
   "./game.js"

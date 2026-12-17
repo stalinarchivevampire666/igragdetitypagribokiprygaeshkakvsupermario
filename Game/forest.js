@@ -107,8 +107,9 @@ function logo(x,y,s){
    back()
  })
  back()
- label('игра где ты типа грибок',0,32,27,white,8,ink,343)
- label('и прыгаешь как супермарио',0,66,26,white,8,ink,391)
+ const FT=window.T||((key,fallback)=>fallback||key)
+ label(FT('subtitle1','mushroom game'),0,32,27,white,8,ink,343)
+ label(FT('subtitle2','jump like in super mario'),0,66,26,white,8,ink,391)
  for(let i of [-1,1]){
    star(i*174,28,12,gold,.24,3.8,ink)
    star(i*190,12,6,white)
@@ -118,10 +119,10 @@ function logo(x,y,s){
 
 // Active run time selects scenery only. These boundaries are shared by both modes.
 const runLocations=[
- {at:0,name:'Лес'},
- {at:30,name:'Стеклянная топь'},
- {at:60,name:'Станция «Янтарь»'},
- {at:90,name:'Споровые гроты'}
+ {at:0,name:window.T?.('location_forest','Forest')||'Forest'},
+ {at:30,name:window.T?.('location_marsh','Glass Marsh')||'Glass Marsh'},
+ {at:60,name:window.T?.('location_station','Amber Station')||'Amber Station'},
+ {at:90,name:window.T?.('location_caves','Spore Grottos')||'Spore Grottos'}
 ]
 function locationForTime(seconds){
  for(let i=runLocations.length-1;i>0;i--)if(seconds>=runLocations[i].at)return i

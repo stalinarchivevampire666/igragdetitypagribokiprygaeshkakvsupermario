@@ -11,7 +11,7 @@
       attributes = { BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 1600; TargetAttributes = { A0B1C2D3E4F5061728394002 = {CreatedOnToolsVersion = 16.0; }; B0B1C2D3E4F5061728395001 = {CreatedOnToolsVersion = 16.0; TestTargetID = A0B1C2D3E4F5061728394002; }; }; };
       buildConfigurationList = A0B1C2D3E4F5061728394003;
       compatibilityVersion = "Xcode 14.0";
-      developmentRegion = ru; hasScannedForEncodings = 0; knownRegions = (ru, en, Base);
+      developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (Base, en, ru, es, "pt-BR", pt, fr, de, it, "zh-Hans", "zh-Hant", ja, ko, ar, hi, tr, pl, uk, nl, id, ms, vi, th, bn, ur, fa, he, sv, no, da, fi, cs, sk, hu, ro, el, bg, hr, sr, kk, uz, fil, ta, te, mr, pa);
       mainGroup = A0B1C2D3E4F5061728394004; productRefGroup = A0B1C2D3E4F5061728394005; projectDirPath = ""; projectRoot = ""; targets = (A0B1C2D3E4F5061728394002,B0B1C2D3E4F5061728395001,);
     };
     A0B1C2D3E4F5061728394002 = {
@@ -42,7 +42,8 @@
     A0B1C2D3E4F5061728394015 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>";};
     A0B1C2D3E4F5061728394016 = {isa = XCBuildConfiguration; buildSettings = {
           ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES;
-          INFOPLIST_KEY_CFBundleDisplayName = "ГРИБОБАС - КОРОЛЬ ГРИБОВ";
+          INFOPLIST_KEY_CFBundleDisplayName = "GRIBOBAS";
+          INFOPLIST_KEY_CFBundleAllowMixedLocalizations = YES;
           INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
           INFOPLIST_KEY_UILaunchScreen_Generation = YES;
           INFOPLIST_KEY_UIStatusBarHidden = YES;
@@ -53,7 +54,8 @@
     }; name = Debug;};
     A0B1C2D3E4F5061728394017 = {isa = XCBuildConfiguration; buildSettings = {
           ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES;
-          INFOPLIST_KEY_CFBundleDisplayName = "ГРИБОБАС - КОРОЛЬ ГРИБОВ";
+          INFOPLIST_KEY_CFBundleDisplayName = "GRIBOBAS";
+          INFOPLIST_KEY_CFBundleAllowMixedLocalizations = YES;
           INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
           INFOPLIST_KEY_UILaunchScreen_Generation = YES;
           INFOPLIST_KEY_UIStatusBarHidden = YES;

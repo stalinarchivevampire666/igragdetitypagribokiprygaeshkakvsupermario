@@ -1,9 +1,9 @@
 {
   "id": "./",
-  "name": "ГРИБОБАС - КОРОЛЬ ГРИБОВ",
-  "short_name": "ГРИБОБАС",
-  "description": "ГРИБОБАС игра где ты типа грибок и прыгаешь как супермарио",
-  "lang": "ru",
+  "name": "GRIBOBAS",
+  "short_name": "GRIBOBAS",
+  "description": "A colorful one-touch mushroom arcade game",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
