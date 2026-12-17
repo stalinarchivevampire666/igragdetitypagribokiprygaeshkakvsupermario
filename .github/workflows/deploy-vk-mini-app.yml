@@ -1,0 +1,59 @@
+name: Deploy VK Mini App
+
+on:
+  push:
+    branches:
+      - main
+      - localization-appstore-v1.0.0
+    paths:
+      - "Game/**"
+      - ".github/workflows/deploy-vk-mini-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vk-mini-app-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.VK_DEPLOY_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      MINI_APPS_ACCESS_TOKEN: ${{ secrets.MINI_APPS_ACCESS_TOKEN }}
+      MINI_APPS_APP_ID: ${{ vars.VK_APP_ID }}
+      MINI_APPS_ENVIRONMENT: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate deployment credentials
+        run: |
+          set -euo pipefail
+          [[ "$MINI_APPS_APP_ID" =~ ^[0-9]+$ ]] || {
+            echo "::error::Set repository variable VK_APP_ID to the numeric VK Mini App ID."
+            exit 1
+          }
+          [[ -n "$MINI_APPS_ACCESS_TOKEN" ]] || {
+            echo "::error::Set repository secret MINI_APPS_ACCESS_TOKEN to a VK Mini Apps deployment token."
+            exit 1
+          }
+      - name: Test game logic
+        run: node Tests/game.cjs
+      - name: Configure VK hosting
+        run: |
+          node -e 'const fs = require("node:fs"); fs.writeFileSync("vk-hosting-config.json", JSON.stringify({
+            app_id: Number(process.env.MINI_APPS_APP_ID),
+            static_path: "Game",
+            noprompt: true,
+            update_prod: true,
+            update_dev: false,
+            endpoints: { mobile: "index.html", mvk: "index.html", web: "index.html" }
+          }, null, 2))'
+      - name: Deploy production build to VK Mini Apps hosting
+        run: |
+          npm install --global @vkontakte/vk-miniapps-deploy@1.0.4
+          vk-miniapps-deploy

@@ -34,6 +34,8 @@
 
 На экране результата теперь видна точность попаданий, а русский выбран языком по умолчанию для новых игроков. Сохранённые рекорды, прогресс и выбор языка сохраняются при обновлении в том же хранилище; обновлённый service worker заменяет офлайн-кэш. [Подробности 1.0.1](Docs/1.0.1.md).
 
+Для публикации в VK Mini Apps настраивается официальный VK deploy CLI через GitHub Actions. [Инструкция по автоматическому деплою](Docs/VK-DEPLOYMENT.md).
+
 ## ГРИБОБАС 0.7: враги, магазин и новые локации
 
 [Скачать 0.7.0 на GitHub](https://github.com/stalinarchivevampire666/igragdetitypagribokiprygaeshkakvsupermario/releases/tag/v0.7.0). Для HTML Local Library скачай отдельный `GRIBOBAS-0.7.0-Local-Vibe.html`, а для ZIP открой `index.html` в корне архива. Проверь метку **v0.7.0** в меню.
