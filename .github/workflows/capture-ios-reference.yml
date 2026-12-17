@@ -56,6 +56,7 @@ jobs:
             "$GITHUB_SHA" "$SIM_MODEL" > capture/provenance.txt
           xcodebuild -version >> capture/provenance.txt
           (cd capture && shasum -a 256 01-launch.png > SHA256SUMS)
+          printf 'Native launch reference — %s. Visual review still required.\n' "$SIM_MODEL" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload native reference and provenance
         uses: actions/upload-artifact@v4
         with:
