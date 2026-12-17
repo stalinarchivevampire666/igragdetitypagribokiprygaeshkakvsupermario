@@ -30,6 +30,7 @@ const boosterCatalog=[
 ]
 // Keep this 0.2 task order to migrate previously saved numeric claim indexes.
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
+const RELEASE_VERSION='1.0.1'
 const SCORE_VERSION='1.0.0'
 const saveKey='tipa-gribok-1', legacyXPForLevel=[0,80,200,360,560], xpForLevel=[0,150,400,850,1500],
  state={best:0,classicBest:0,recordVersion:'',runMode:'normal',skill:'none',language:window.GribI18n?.getLanguage?.()||'en',coins:0,skin:0,owned:[0],sound:true,tapHint:'first',strikeIndicator:true,musicVolume:100,sfxVolume:100,visualEffects:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,legacyHatCount:null,level:1,tutorialDone:false,questStage:'locked',finds:[],upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
@@ -256,6 +257,10 @@ function button(x,y,w,text,act,prime=true,s=U,play=false){
  back();area(x,y,w*s,(h+8)*s,act)
 }
 function scoreMultiplier(chain){return 1+Math.floor(chain/5)}
+function accuracyPercent(run){
+ const attempts=run.hits+run.misses
+ return attempts?Math.round(run.hits*100/attempts)+'%':'—'
+}
 const MOB_TIME_SCALE=2.5, FAST_PACE_AT=180/MOB_TIME_SCALE
 function clockInfo(g){
  return g.clockUntil>g.run&&g.run<FAST_PACE_AT?Math.ceil(FAST_PACE_AT-g.run):null
@@ -457,7 +462,7 @@ function start(){
  if(shield)state.boosters.shield--
  if(magnet)state.boosters.magnet--
  if(focus)state.boosters.focus--
- game={startLevel:state.level,score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,boss:0,enemy:null,enemyHP:0,enemyTier:0,enemyVariant:[0,0,0,0],encounter:0,safeSinceDecoy:0,manualStrike:false,decoyFault:false,kills:0,recordBroken:false,phase:'fly',heroAge:0,manualImpact:false,sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus,dew,beaconUntil:beacon?20:0,clockUntil:clock?25:0,forkUntil:fork?30:0,forkCues:fork?5:0,forkSent:false,activeRun:0,rewards:[],rewardSide:-1,compassUntil:compass?35:0}
+ game={startLevel:state.level,score:0,coins:0,hp:3,chain:0,record:isClassic?state.classicBest:state.best,classic:isClassic,skill:isClassic?'none':state.skill,myceliumUsed:false,preciseStreak:0,questTracking:state.questStage==='antenna'||state.questStage==='boss',questStreak:0,signalTime:0,questInvite:false,questBossFound:false,pagerFound:false,best:0,hits:0,misses:0,boss:0,enemy:null,enemyHP:0,enemyTier:0,enemyVariant:[0,0,0,0],encounter:0,safeSinceDecoy:0,manualStrike:false,decoyFault:false,kills:0,recordBroken:false,phase:'fly',heroAge:0,manualImpact:false,sparks:[],text:'',pop:0,shake:0,run:0,xp:0,shield,magnetKills:magnet?10:0,focus,dew,beaconUntil:beacon?20:0,clockUntil:clock?25:0,forkUntil:fork?30:0,forkCues:fork?5:0,forkSent:false,activeRun:0,rewards:[],rewardSide:-1,compassUntil:compass?35:0}
  if(shield||magnet||focus||dew||beacon||clock||fork||compass)save()
  wave();note(392);note(587,.15,'triangle',.13,.07)
 }
@@ -591,6 +596,7 @@ function impact(manual=true){
   if(king){note(1046,.25,'triangle',.18,.25);g.hp=Math.min(3,g.hp+1)}
   native('impact',perf?'heavy':'light')
  }else{
+  g.misses++
   if(g.shield){g.shield=false;g.text='Щит спас от промаха!'}
   else{g.hp--;g.text=g.dist>0?'Рановато!':'Поздно!'}
   g.preciseStreak=0
@@ -914,7 +920,7 @@ function panel(){
   tag(game.score,-100,47)
   tag(TI('record')+'  '+state[recordKey()],-47,21,gold)
   tag(TI('series')+' '+game.best+' · ×'+scoreMultiplier(game.best)+'    '+TI('coins')+' +'+game.coins,-10,19)
-  tag(TI('xp')+' +'+game.xp+' XP',22,19,gold)
+  tag(TI('accuracy')+' '+accuracyPercent(game)+' · '+TI('xp')+' +'+game.xp+' XP',22,17,gold)
   const eventLines=[]
   const unlock=hatLevels.findIndex((level,i)=>i>=state.legacyHatCount&&level>game.startLevel&&level<=state.level)
   if(unlock>=0)eventLines.push('Новая шляпка · '+caps[levelHatStart+unlock][0])

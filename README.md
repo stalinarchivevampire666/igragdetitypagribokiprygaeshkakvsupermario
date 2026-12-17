@@ -30,6 +30,10 @@
 
 Для проверки автономной игры запустите `bash Tests/release-check.sh` с Playwright 1.58.2 и Chromium. [Подготовка iOS и требования для TestFlight](Docs/RC1.md).
 
+## Веб-обновление 1.0.1
+
+На экране результата теперь видна точность попаданий. Рекорды и прогресс из 1.0.0 сохраняются при обновлении в том же хранилище; обновлённый service worker заменяет офлайн-кэш. [Подробности 1.0.1](Docs/1.0.1.md).
+
 ## ГРИБОБАС 0.7: враги, магазин и новые локации
 
 [Скачать 0.7.0 на GitHub](https://github.com/stalinarchivevampire666/igragdetitypagribokiprygaeshkakvsupermario/releases/tag/v0.7.0). Для HTML Local Library скачай отдельный `GRIBOBAS-0.7.0-Local-Vibe.html`, а для ZIP открой `index.html` в корне архива. Проверь метку **v0.7.0** в меню.

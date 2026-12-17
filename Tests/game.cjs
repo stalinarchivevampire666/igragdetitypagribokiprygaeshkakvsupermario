@@ -28,12 +28,14 @@ start()
 const crossFrames=Math.ceil(game.sec*60)
 tick(crossFrames)
 assert.equal(game.phase,'fly')
+assert.equal(game.misses,0)
 assert.ok(game.dist<=0)
 tick(1)
 assert.ok(game.dist<0)
 assert.notEqual(game.dist,0)
 game.t=.5;game.dist=game.velocity*.115
 assert.equal(game.hp,3)
+assert.equal(game.misses,0)
 slam()
 tick(21)
 assert.equal(game.score,25)
@@ -49,6 +51,7 @@ for(let i=1;i<12;i++){
   tick(21)
   assert.equal(game.hits,i+1)
 }
+  assert.equal(game.misses,0)
 assert.equal(state.bosses,1)
 assert.equal(game.hp,3)
 assert.equal(game.chain,12)
@@ -60,10 +63,13 @@ assert.equal(state.xp,36)
 assert.equal(state.level,1)
 assert.equal(state.xpVersion,2)
 assert.equal(JSON.parse(localStorage.getItem('tipa-gribok-1')).xp,36)
+assert.equal(accuracyPercent({hits:3,misses:1}),'75%')
+assert.equal(accuracyPercent({hits:0,misses:0}),'—')
 tick(12)
 slam()
 tick(10)
 assert.equal(game.hp,2)
+assert.equal(game.misses,1)
 assert.equal(game.chain,0)
 assert.equal(state.xp,36)
 for(let i=0;i<720 && mode==='play';i++)tick(1)
@@ -71,6 +77,7 @@ assert.equal(mode,'over')
 start()
 assert.equal(game.hp,3)
 assert.equal(game.score,0)
+assert.equal(game.misses,0)
 assert.equal(state.best,800)
 pause()
 assert.equal(mode,'pause')
@@ -348,6 +355,24 @@ assert.equal(manifest.scope, './')
 assert.ok(manifest.icons.some(icon => icon.src === './icon.png'))
 assert.match(index, /rel="manifest" href="\.\/manifest\.webmanifest"/)
 assert.match(index, /serviceWorker\.register\("\.\/service-worker\.js"\)/)
+assert.match(index, /URLSearchParams\(location\.search\)\.has\("vk_app_id"\)/)
+assert.match(index, /vkBridge\.send\("VKWebAppInit"\)/)
+const vkBootstrap = index.match(/<script>\s*([\s\S]*?)<\/script>/)[1]
+let vkScript = null, vkInitCalls = 0
+const vkDocument = {createElement(){return {}},head:{append(script){vkScript=script}}}
+vm.runInNewContext(vkBootstrap, {
+  URLSearchParams, location:{search:'?vk_app_id=123'},
+  window:{vkBridge:{send(method){assert.equal(method,'VKWebAppInit');vkInitCalls++;return Promise.resolve()}}},
+  document:vkDocument, console
+})
+assert.equal(vkScript.src, 'https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js')
+vkScript.onload()
+assert.equal(vkInitCalls, 1)
+vkScript = null
+vm.runInNewContext(vkBootstrap, {
+  URLSearchParams, location:{search:''}, window:{}, document:vkDocument, console
+})
+assert.equal(vkScript, null, 'regular web launch must not load VK Bridge')
 const precache = serviceWorker.match(/const CORE_ASSETS = (\[[\s\S]*?\]);/)
 assert.ok(precache, 'service worker must declare its offline precache')
 assert.ok(JSON.parse(precache[1]).includes('./bold.ttf'))
@@ -406,7 +431,7 @@ async function testOfflineUpgrade(){
  assert.equal(skipped,true)
  await dispatch('activate',{})
  assert.equal(claimed,true)
- assert.deepEqual(await caches.keys(),['gribobas-1.0.0-gold'])
+ assert.deepEqual(await caches.keys(),['gribobas-1.0.1-gold'])
  assert.equal(storage.get('tipa-gribok-1'),savedProgress)
  let offlineResponse
  handlers.fetch({
@@ -526,6 +551,14 @@ assert.equal(state.visualEffects,false);assert.equal(state.tapHint,'first')
 `,settingsReload.context)
 console.log('OK: hint modes, settings persistence, independent sound and reduced FX')
 
+const patchUpgrade=makeContext({recordVersion:'1.0.0',best:95,classicBest:41,coins:12,sound:false})
+vm.runInNewContext(runnableScript+`
+assert.equal(RELEASE_VERSION,'1.0.1')
+assert.equal(SCORE_VERSION,'1.0.0')
+assert.equal(state.best,95);assert.equal(state.classicBest,41);assert.equal(state.coins,12)
+`,patchUpgrade.context)
+console.log('OK: 1.0.1 patch version preserves existing records and progress')
+
 const priorRelease = makeContext({recordVersion:'0.6.0',best:420,classicBest:180,coins:99,skin:1,owned:[0,1],sound:false,hits:15,kills:15,bosses:3,xp:420,xpVersion:2,questStage:'done',finds:['pager-x10']})
 vm.runInNewContext(runnableScript+`
 assert.equal(state.best,0);assert.equal(state.classicBest,0);assert.equal(state.recordVersion,'1.0.0')
@@ -614,9 +647,10 @@ const hp=game.hp,kills=state.kills,coins=state.coins,xp=state.xp,normalBest=stat
 game.dist=-1.4;advance(.02)
 assert.equal(Boolean(game.enemy.decoy),false);assert.equal(game.hp,hp);assert.equal(state.kills,kills)
 nextChoice(750,1,1,7);slam();game.dist=2;impact()
-assert.equal(game.hp,hp);assert.equal(mode,'play');assert.equal(Boolean(game.enemy.decoy),false)
+assert.equal(game.hp,hp);assert.equal(mode,'play');assert.equal(Boolean(game.enemy.decoy),false);assert.equal(game.misses,0)
 nextChoice(750,1,1,7);slam();game.dist=0;impact()
 assert.equal(mode,'over');assert.equal(game.hp,0);assert.equal(game.decoyFault,true)
+assert.equal(game.misses,0)
 assert.equal(state.kills,kills);assert.equal(state.coins,coins);assert.equal(state.xp,xp);assert.equal(state.best,normalBest)
 start();nextChoice(2200,3,0,99);assert.equal(game.enemy.hp,10);assert.equal(game.boss,10)
 game.safeSinceDecoy=99;wave();assert.equal(game.enemy.hp,10);assert.equal(Boolean(game.enemy.decoy),false)

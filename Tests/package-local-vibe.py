@@ -8,7 +8,10 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 game = root / 'Game'
 cli = argparse.ArgumentParser(description=__doc__)
-source_version = re.search(r"^const SCORE_VERSION='([^']+)'$", (game / 'game.js').read_text(encoding='utf-8'), re.M)
+game_script = (game / 'game.js').read_text(encoding='utf-8')
+source_version = re.search(r"^const RELEASE_VERSION='([^']+)'$", game_script, re.M)
+if not source_version:
+    source_version = re.search(r"^const SCORE_VERSION='([^']+)'$", game_script, re.M)
 expected_version = source_version.group(1) if source_version else None
 cli.add_argument('--version', default=expected_version or '0.4.2')
 version = cli.parse_args().version
@@ -37,10 +40,11 @@ assert 'serviceWorker' not in html and 'id="build-version"' in html
 license_text = (game / 'OFL.txt').read_text(encoding='utf-8')
 assert '-->' not in license_text
 html = html.replace('</head>', f'<!-- Nunito\n{license_text}\n-->\n</head>')
+save_note = ('Рекорды и прогресс сохраняются в том же хранилище при обновлении с 1.0.0.'
+             if version == '1.0.1' else 'Сохранения доступны только в том же хранилище.')
 readme = f'''ГРИБОБАС {version}
 Импортируйте index.html в HTML Local Library. Откройте игру и нажмите «Играть».
-Сохраните старую копию. При смене версии оба рекорда сбрасываются.
-Остальной прогресс переносится только при использовании того же хранилища.
+{save_note}
 '''
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
     for name, contents in (('index.html', html), ('README.txt', readme), ('OFL.txt', license_text)):
