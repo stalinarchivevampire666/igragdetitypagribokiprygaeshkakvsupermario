@@ -1,6 +1,7 @@
 import XCTest
 
 final class GameplayCaptureUITests: XCTestCase {
+    @MainActor
     func testCaptureOpeningRun() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -20,6 +21,7 @@ final class GameplayCaptureUITests: XCTestCase {
                           "The screen did not change after tapping Play.")
     }
 
+    @MainActor
     private func attach(_ screenshot: XCUIScreenshot, named name: String) {
         let attachment = XCTAttachment(data: screenshot.pngRepresentation, uniformTypeIdentifier: "public.png")
         attachment.name = name
