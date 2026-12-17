@@ -406,7 +406,7 @@ async function testOfflineUpgrade(){
  assert.equal(skipped,true)
  await dispatch('activate',{})
  assert.equal(claimed,true)
- assert.deepEqual(await caches.keys(),['gribobas-1.0.0-30s'])
+ assert.deepEqual(await caches.keys(),['gribobas-1.0.0-fire'])
  assert.equal(storage.get('tipa-gribok-1'),savedProgress)
  let offlineResponse
  handlers.fetch({
@@ -749,3 +749,21 @@ assert.equal(state.skin,11);assert.equal(state.best,1337);assert.equal(state.cla
 for(let i=8;i<=11;i++)assert.equal(hasHat(i),true)
 `,makeContext(levelRewards.values.get('tipa-gribok-1')).context)
 console.log('OK: XP hats, equipped reward reload, records and uncapped multiplier')
+
+vm.runInNewContext(runnableScript+`
+const comboFrame=(chain,fx)=>{
+ state.visualEffects=fx
+ let fire=0,shake=0,large=''
+ ctx={translate(){shake++},beginPath(){},moveTo(){},quadraticCurveTo(){},lineTo(){},fill(){fire++}}
+ glow=oval=place=back=()=>{}
+ label=(text,x,y,size)=>{if(size>18)large=text}
+ drawCombo({chain,run:1},180,93,1)
+ return [fire,shake,large]
+}
+assert.deepEqual(comboFrame(44,true),[0,0,''])
+assert.deepEqual(comboFrame(45,true),[2,1,'×10'])
+assert.deepEqual(comboFrame(50,true),[2,1,'×11'])
+assert.deepEqual(comboFrame(45,false),[0,0,'×10'])
+assert.deepEqual(comboFrame(0,true),[0,0,''])
+`,makeContext().context)
+console.log('OK: multiplier flames start at x10, reduced effects and reset')

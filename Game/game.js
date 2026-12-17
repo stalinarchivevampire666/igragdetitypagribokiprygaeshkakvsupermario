@@ -633,6 +633,39 @@ function drawDangerBanner(g){
  label('ПРОПУСТИ, ЧТОБЫ ВЫЖИТЬ',0,18,15,'#ffe5d8',2,'#6e1a2d',273)
  back()
 }
+function drawCombo(g,x,y,q){
+ if(!g.chain)return
+ const mult=scoreMultiplier(g.chain)
+ if(mult<10){
+  label('Серия '+g.chain+'  ·  ×'+mult,x,y,18*q,gold,5*q,ink,W*.8)
+  return
+ }
+ label('Серия '+g.chain,x,y,18*q,gold,5*q,ink,122*q)
+ const t=g.run,fx=state.visualEffects
+ place(x+Math.min(113*q,W*.34),y-9*q,q)
+ if(fx){
+  ctx.translate(1.6*sin(t*50)+.7*sin(t*91),1.4*cos(t*57))
+  glow(0,-2,45,'#ff5a00d9')
+  for(let layer=0;layer<2;layer++){
+   const base=layer?8:12
+   ctx.beginPath();ctx.moveTo(-35,base)
+   for(let i=0;i<7;i++){
+    const a=t*8+i*2.4,dx=-35+10*i,tip=-15-(layer?0:10)-9*sin(a)-8*cos(i-3)
+    ctx.quadraticCurveTo(dx-1,-7,dx+5+4*sin(a*.7),tip)
+    ctx.quadraticCurveTo(dx+6,-6,dx+10,-9+4*cos(a))
+   }
+   ctx.lineTo(35,base);ctx.quadraticCurveTo(0,base+10,-35,base)
+   ctx.fillStyle=layer?'#ffb21d':'#f54012';ctx.fill()
+  }
+  for(let i=0;i<5;i++){
+   const p=(t*1.6+i*.21)%1
+   oval(-28+i*14+4*sin(t*6+i),-17-30*p,1.8*(1-p),3*(1-p),'#ffeb63')
+  }
+ }
+ label('×'+mult,0,0,32,'#ff671b',9,ink,73)
+ label('×'+mult,0,0,32,'#fff595',4,'#d1350a',73)
+ back()
+}
 function gameFrame(){
  let g=game,x=W/2,u=Math.min(W/386,(B-T)/625),y=H*.78-15*u,
      scale=(g.enemy?.tier===2?.68:g.boss||g.enemy?.tier===3?.79:.58)*u,r=scale*71,hat=y-193*scale,
@@ -690,7 +723,7 @@ function gameFrame(){
  for(let i=0;i<3;i++)heart(L+(27+i*34)*q,T+32*q,.79*q,g.hp>i)
  label(g.score,x,T+37*q,42*q,white,8*q)
  label('Рекорд: '+state[recordKey()],x,T+68*q,15*q,gold,3*q)
- if(g.chain)label('Серия '+g.chain+'  ·  ×'+scoreMultiplier(g.chain),x,T+93*q,18*q,gold,5*q,ink,W*.8)
+ drawCombo(g,x,T+93*q,q)
  drawEffects(g,x,T+118*q,q)
  const clock=clockInfo(g),nextLocation=compassInfo(g)
  if(clock!==null||nextLocation){
