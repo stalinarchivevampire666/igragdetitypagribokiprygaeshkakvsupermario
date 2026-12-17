@@ -22,7 +22,7 @@ build)
     cmp "$3/Game/$file" "$app/Game/$file"
   done
   xcrun simctl install "$udid" "$app"
-  xcrun simctl status_bar "$udid" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+  xcrun simctl status_bar "$udid" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
   xcrun simctl launch "$udid" "$bundle"
   ;;
 shot)
