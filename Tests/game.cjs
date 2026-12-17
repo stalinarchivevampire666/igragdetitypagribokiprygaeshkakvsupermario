@@ -43,6 +43,7 @@ for(let i=1;i<12;i++){
   // Keep this historical reward fixture deterministic; roster acceptance follows separately.
   if(i<9){game.enemy={...enemyTiers[0].variants[0],hp:1,tier:0};game.enemyHP=1;game.boss=0}
   if(i===9)game.boss=3
+  if(i===11)game.safeSinceDecoy=0 // Exercise a normal miss after the boss, not a decoy.
   game.dist=game.velocity*.115
   slam()
   tick(21)
@@ -51,7 +52,7 @@ for(let i=1;i<12;i++){
 assert.equal(state.bosses,1)
 assert.equal(game.hp,3)
 assert.equal(game.chain,12)
-assert.equal(game.score,2625)
+assert.equal(game.score,800)
 assert.equal(game.coins,14)
 assert.equal(state.kills,10)
 assert.equal(game.xp,36)
@@ -70,7 +71,7 @@ assert.equal(mode,'over')
 start()
 assert.equal(game.hp,3)
 assert.equal(game.score,0)
-assert.equal(state.best,2625)
+assert.equal(state.best,800)
 pause()
 assert.equal(mode,'pause')
 home()
@@ -405,7 +406,7 @@ async function testOfflineUpgrade(){
  assert.equal(skipped,true)
  await dispatch('activate',{})
  assert.equal(claimed,true)
- assert.deepEqual(await caches.keys(),['gribobas-1.0.0'])
+ assert.deepEqual(await caches.keys(),['gribobas-1.0.0-30s'])
  assert.equal(storage.get('tipa-gribok-1'),savedProgress)
  let offlineResponse
  handlers.fetch({
@@ -440,7 +441,7 @@ console.log('OK: beta 0.4 movement, live record, tutorial, skills and classic mo
 
 const expandedShop=makeContext({coins:500,sound:false,owned:[0,2],skin:2})
 vm.runInNewContext(runnableScript+`
-assert.equal(summerHatSkin,6);assert.equal(waveHatSkin,7);assert.equal(caps.length,8)
+assert.equal(summerHatSkin,6);assert.equal(waveHatSkin,7);assert.equal(caps.length,12)
 assert.equal(buyHat(6),false);assert.equal(buyHat(7),false)
 for(let i=8;i<14;i++)assert.equal(buyHat(i),false)
 assert.equal(buyBooster('dew'),true);assert.equal(buyBooster('beacon'),true)
@@ -476,11 +477,11 @@ assert.equal(activeEffects(game).length,0)
 for(const id of ['clock','fork','compass'])assert.equal(state.boosters[id],1)
 state.runMode='normal';start()
 for(const id of ['clock','fork','compass'])assert.equal(state.boosters[id],0)
-assert.equal(clockInfo(game),72);assert.equal(compassInfo(game).seconds,60)
-game.score=99999;assert.equal(compassInfo(game).seconds,60)
-game.activeRun=59;assert.equal(compassInfo(game).seconds,1)
-game.activeRun=60;assert.equal(compassInfo(game).seconds,60)
-game.activeRun=180;assert.equal(compassInfo(game),null)
+assert.equal(clockInfo(game),72);assert.equal(compassInfo(game).seconds,30)
+game.score=99999;assert.equal(compassInfo(game).seconds,30)
+game.activeRun=29;assert.equal(compassInfo(game).seconds,1)
+game.activeRun=30;assert.equal(compassInfo(game).seconds,30)
+game.activeRun=90;assert.equal(compassInfo(game),null)
 game.activeRun=0
 game.score=0
 const edge=game.velocity*.245;game.dist=edge
@@ -504,7 +505,14 @@ assert.equal(channelVolume('sfx'),0);assert.equal(channelVolume('music'),0);stat
 assert.equal(channelVolume('sfx'),1);assert.equal(channelVolume('music'),0)
 changeAudioLevel('sfxVolume',-30);changeAudioLevel('musicVolume',40)
 assert.equal(channelVolume('sfx'),.7);assert.equal(channelVolume('music'),.4)
-start();assert.equal(showTapHint(game),true);slam();assert.equal(showTapHint(game),false)
+for(const modeName of ['classic','normal']){
+ state.runMode=modeName;start()
+ for(let n=1;n<=7;n++){
+  assert.equal(game.encounter,n);assert.equal(showTapHint(game),n<=5)
+  slam();wave();assert.equal(game.encounter,n);assert.equal(showTapHint(game),n<=5)
+  game.enemyHP=0;wave()
+ }
+}
 start();assert.equal(showTapHint(game),true);cycleTapHint();assert.equal(showTapHint(game),false)
 cycleTapHint();slam();assert.equal(showTapHint(game),true)
 state.visualEffects=false;game.dist=0;impact();assert.equal(game.sparks.length,0);assert.ok(game.score>0)
@@ -514,7 +522,7 @@ save()
 const settingsReload=makeContext(settingsProfile.values.get('tipa-gribok-1'))
 vm.runInNewContext(runnableScript+`
 assert.equal(state.musicVolume,40);assert.equal(state.sfxVolume,70)
-assert.equal(state.visualEffects,false);assert.equal(state.tapHint,'always')
+assert.equal(state.visualEffects,false);assert.equal(state.tapHint,'first')
 `,settingsReload.context)
 console.log('OK: hint modes, settings persistence, independent sound and reduced FX')
 
@@ -697,9 +705,9 @@ console.log('OK: impact particles keep reusable buffer, expiry, draw order and t
 
 const pacingHud=makeContext({sound:false})
 vm.runInNewContext(runnableScript+`
-start();game.activeRun=30;game.score=175
+start();game.activeRun=15;game.score=175
 assert.equal(unlockMeters(game)[0].value,.5);assert.equal(unlockMeters(game)[1].value,.5)
-game.activeRun=180;game.enemyTier=3;assert.deepEqual(Array.from(unlockMeters(game),m=>m.value),[1,1])
+game.activeRun=90;game.enemyTier=3;assert.deepEqual(Array.from(unlockMeters(game),m=>m.value),[1,1])
 assert.equal(dangerFlash(0,true),1);assert.equal(dangerFlash(.3125,true),1)
 assert.ok(dangerFlash(0,false)>.9&&dangerFlash(.3125,false)<.25)
 assert.equal(enemyDanger({enemy:{decoy:true}}),true);assert.equal(enemyDanger({enemy:{tier:3}}),false)
@@ -722,3 +730,22 @@ for(const [w,h] of [[320,640],[390,844],[844,390]]){
 }
 `,centeredWarning.context)
 console.log('OK: centered danger banner in compact, standard and landscape safe areas')
+
+const levelRewards=makeContext({recordVersion:'1.0.0',xpVersion:2,xp:149,skin:11,owned:[0,11],best:1337,classicBest:804,sound:false})
+vm.runInNewContext(runnableScript+`
+assert.equal(state.skin,0)
+for(const [level,xp] of [[2,150],[3,400],[4,850],[5,1500]]){
+ const id=levelHatStart+level-2
+ gainXP(xp-1-state.xp);assert.equal(hasHat(id),false)
+ gainXP(1);assert.equal(hasHat(id),true);assert.equal(state.coins,0)
+ state.skin=id;save()
+}
+assert.deepEqual([0,1,4,5,10,45,50,500].map(scoreMultiplier),[1,1,1,2,3,10,11,101])
+start();game.chain=49;game.dist=0;impact();assert.equal(game.score,275)
+game.dist=2;impact();assert.equal(scoreMultiplier(game.chain),1)
+`,levelRewards.context)
+vm.runInNewContext(runnableScript+`
+assert.equal(state.skin,11);assert.equal(state.best,1337);assert.equal(state.classicBest,804)
+for(let i=8;i<=11;i++)assert.equal(hasHat(i),true)
+`,makeContext(levelRewards.values.get('tipa-gribok-1')).context)
+console.log('OK: XP hats, equipped reward reload, records and uncapped multiplier')

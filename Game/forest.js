@@ -118,9 +118,9 @@ function logo(x,y,s){
 // Active run time selects scenery only. These boundaries are shared by both modes.
 const runLocations=[
  {at:0,name:'Лес'},
- {at:60,name:'Стеклянная топь'},
- {at:120,name:'Станция «Янтарь»'},
- {at:180,name:'Споровые гроты'}
+ {at:30,name:'Стеклянная топь'},
+ {at:60,name:'Станция «Янтарь»'},
+ {at:90,name:'Споровые гроты'}
 ]
 function locationForTime(seconds){
  for(let i=runLocations.length-1;i>0;i--)if(seconds>=runLocations[i].at)return i

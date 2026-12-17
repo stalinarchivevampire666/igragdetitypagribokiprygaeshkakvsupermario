@@ -53,7 +53,41 @@ const summerHatSkin=caps.length
 caps.push(['Лето 2006',0,'#e5f4ff','#9be6ef','#5c53bd','#fff1a7','#fa79c3'])
 const waveHatSkin=caps.length
 caps.push(['Пойманная волна',0,'#9bffe4','#4ed2d3','#16647b','#fff49a','#f483b1'])
-const isCollectibleHat=i=>i===summerHatSkin||i===waveHatSkin
+const levelHatStart=caps.length
+caps.push(
+ ['Светлячок',0,'#8bf4ac','#127c6b','#103846','#fbee63','#fb8d2a'],
+ ['Громобой',0,'#71c9fc','#343cb2','#201759','#ffe855','#ff732d'],
+ ['Полярное сияние',0,'#8973f5','#392681','#170c48','#6ff9e1','#2387d1'],
+ ['Лесной король',0,'#ff7583','#b31645','#540c32','#ffdd62','#e56b12']
+)
+const hatLevel=i=>i>=levelHatStart&&i<caps.length?2+i-levelHatStart:0
+const isCollectibleHat=i=>i===summerHatSkin||i===waveHatSkin||hatLevel(i)>0
+function drawLevelHat(level,t){
+  if(level===2){
+    for(const [x,y] of [[-83,-22],[-52,-55],[-16,-88],[10,-39],[48,-69],[75,-31]]){
+      const r=7+2*sin(t*3+x)
+      glow(x,y,3*r,'#ffea49cf')
+      oval(x,y,r,r,'#fffc97',2,'#fffde3')
+      oval(x-5,y-9,6,3,'#c5fff6',0,ink,.6);oval(x+5,y-9,6,3,'#c5fff6',0,ink,-.6)
+    }
+  }else if(level===3){
+    for(const x of [-75,-40,40,75])line(x,-80,x*.85,-14,'#619dfe',6)
+    paint('M-4 -110L-34 -55H-9L-21 -15L35 -76H8L30 -110Z',gold,5,ink)
+    paint('M-1 -103L-23 -62H-8L14 -103Z',white)
+  }else if(level===4){
+    for(const [dy,c] of [[0,'#50e3bb'],[12,'#80fff3'],[24,'#db8dff']]){
+      place(0,dy+3*sin(t*2+dy))
+      paint('M-114 -61Q-72 -94 -37 -70T28 -75T112 -53',null,10,c);back()
+    }
+    for(const [x,y] of [[-77,-29],[-31,-97],[14,-36],[42,-59],[76,-29]])star(x,y,8+2*sin(t*3+x),white,.2,0,ink,4,.3)
+  }else if(level===5){
+    paint('M-115 -6Q-9 -51 116 -14',null,11,gold)
+    paint('M-46 -84L-21 -65L0 -101L21 -65L46 -84L34 -40H-34Z',gold,5,ink)
+    for(const x of [-46,0,46])oval(x,x===0?-101:-84,6,6,'#fff183',3,ink)
+    paint('M0 -76L11 -61L0 -48L-11 -61Z','#45f4e6',3,ink)
+    for(const x of [-73,73])star(x,-48,14,white,t*.7,0,ink,4,.32)
+  }
+}
 function boot(x,y,a,s=1){
   place(x,y,s,a)
   paint('M-14 -14Q1 -22 13 -12L14 0C39 0 42 27 22 30L-11 30Q-20 27 -17 13Z','#362039',5)
@@ -104,7 +138,8 @@ function hero(x,y,s,a,t,skin=0,squash=1,face=0){
   place()
   ctx.clip(paint(cap,grad(-116,8,light,red,red,shade)))
   paint('M-103 -18Q-84 -4 -63 -13Q-31 -26 27 -29Q88 -32 88 -73L124 -23L116 39L-120 44Z',shade+'88')
-  if(skin===summerHatSkin){
+  if(hatLevel(skin))drawLevelHat(hatLevel(skin),t)
+  else if(skin===summerHatSkin){
     for(const [y,c] of [[-106,'#ff6396'],[-89,'#ffcc54'],[-72,'#79e59a'],[-55,'#66d8ff']])
       paint(`M-92 ${y+12}Q-30 ${y-25} 79 ${y+5}`,null,8,c)
     oval(-3,-66,31,31,'#eff7ff',3,'#6354b0')
