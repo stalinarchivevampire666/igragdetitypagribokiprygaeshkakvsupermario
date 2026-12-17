@@ -11,6 +11,7 @@ const {chromium}=require('playwright')
   page.on('pageerror',error=>errors.push(error.message))
   page.on('request',request=>{if(/^https?:/.test(request.url()))requests.push(request.url())})
   await page.addInitScript(()=>{
+   localStorage.setItem('gribobas.language','ru')
    window.settingsLabels=new Set()
    const fill=CanvasRenderingContext2D.prototype.fillText
    CanvasRenderingContext2D.prototype.fillText=function(value,...args){
