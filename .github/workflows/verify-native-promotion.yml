@@ -41,6 +41,11 @@ jobs:
           for key in ("CFBundleIdentifier", "CFBundleExecutable", "CFBundleShortVersionString", "CFBundleVersion"):
               if not isinstance(info.get(key), str) or not info[key]:
                   raise SystemExit(f"Generated bundle metadata missing: {key}")
+          if info.get("UISupportedInterfaceOrientations") != ["UIInterfaceOrientationPortrait"]:
+              raise SystemExit("Generated iPhone portrait orientation changed")
+          for key in ("UIApplicationSceneManifest", "UILaunchScreen"):
+              if not isinstance(info.get(key), dict):
+                  raise SystemExit(f"Generated scene or launch metadata missing: {key}")
           if not (app / info["CFBundleExecutable"]).is_file():
               raise SystemExit("Built native executable not found")
           paths = sorted(p for p in subprocess.check_output(
