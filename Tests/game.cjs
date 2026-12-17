@@ -348,6 +348,24 @@ assert.equal(manifest.scope, './')
 assert.ok(manifest.icons.some(icon => icon.src === './icon.png'))
 assert.match(index, /rel="manifest" href="\.\/manifest\.webmanifest"/)
 assert.match(index, /serviceWorker\.register\("\.\/service-worker\.js"\)/)
+assert.match(index, /URLSearchParams\(location\.search\)\.has\("vk_app_id"\)/)
+assert.match(index, /vkBridge\.send\("VKWebAppInit"\)/)
+const vkBootstrap = index.match(/<script>\s*([\s\S]*?)<\/script>/)[1]
+let vkScript = null, vkInitCalls = 0
+const vkDocument = {createElement(){return {}},head:{append(script){vkScript=script}}}
+vm.runInNewContext(vkBootstrap, {
+  URLSearchParams, location:{search:'?vk_app_id=123'},
+  window:{vkBridge:{send(method){assert.equal(method,'VKWebAppInit');vkInitCalls++;return Promise.resolve()}}},
+  document:vkDocument, console
+})
+assert.equal(vkScript.src, 'https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js')
+vkScript.onload()
+assert.equal(vkInitCalls, 1)
+vkScript = null
+vm.runInNewContext(vkBootstrap, {
+  URLSearchParams, location:{search:''}, window:{}, document:vkDocument, console
+})
+assert.equal(vkScript, null, 'regular web launch must not load VK Bridge')
 const precache = serviceWorker.match(/const CORE_ASSETS = (\[[\s\S]*?\]);/)
 assert.ok(precache, 'service worker must declare its offline precache')
 assert.ok(JSON.parse(precache[1]).includes('./bold.ttf'))
