@@ -1,0 +1,22 @@
+{
+  "name": "gribobas-vk",
+  "version": "1.0.0",
+  "private": true,
+  "homepage": "./",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "predeploy": "npm run build",
+    "deploy": "vk-miniapps-deploy"
+  },
+  "dependencies": {
+    "@vkontakte/vk-bridge": "^2.14.0"
+  },
+  "devDependencies": {
+    "@vkontakte/vk-miniapps-deploy": "^1.0.0",
+    "esbuild": "^0.25.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
