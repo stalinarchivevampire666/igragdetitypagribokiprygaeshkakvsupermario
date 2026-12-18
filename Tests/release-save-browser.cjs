@@ -8,9 +8,10 @@ const origin = 'http://gribobas.test'
 const key = 'tipa-gribok-1'
 const pinned = {
   '0.7.0': 'f8aaa509e6c76c1f5592df718096501bc4eeb0d2a915159b494b5535edae66b9',
+  '1.0.0': '21912591ed5e791cc3ccfc232592a24dbd24dfae73211c8c05dbaad14c7165e0',
 }
 
-// A synthetic, completed 0.7 profile, in the real 0.7 schema. The old release
+// A synthetic, completed profile in the compatible save schema. The old release
 // reads and normalizes it itself; its resulting storage is the baseline.
 const prior = {
   best: 420, classicBest: 180, recordVersion: '0.7.0', runMode: 'normal',
@@ -104,8 +105,11 @@ async function playHit(page, classic) {
 }
 
 ;(async () => {
-  assert.equal(process.argv.length, 4, 'Usage: node Tests/release-save-browser.cjs 0.7.html candidate.html')
-  const pages = new Map([['old.html', asset(process.argv[2], '0.7.0')], ['new.html', readFileSync(process.argv[3])]])
+  assert.ok([4, 5].includes(process.argv.length), 'Usage: node Tests/release-save-browser.cjs old.html candidate.html [0.7.0|1.0.0]')
+  const oldVersion = process.argv[4] || '0.7.0'
+  assert.ok(Object.hasOwn(pinned, oldVersion), 'Unsupported baseline release')
+  const baseline = { ...prior, recordVersion: oldVersion }
+  const pages = new Map([['old.html', asset(process.argv[2], oldVersion)], ['new.html', readFileSync(process.argv[3])]])
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
   try {
     const { context, page, unexpected, errors } = await setup(browser, pages)
@@ -114,17 +118,17 @@ async function playHit(page, classic) {
       await page.evaluate(({ key, prior }) => {
         localStorage.setItem(key, JSON.stringify(prior))
         localStorage.setItem('qa-other-app-key', 'leave intact')
-      }, { key, prior })
+      }, { key, prior: baseline })
       await open(page, 'old.html')
       const old = await save(page)
       for (const name of ['best', 'classicBest', 'coins', 'xp', 'skin', 'sound', 'tutorialDone', 'recordVersion'])
-        assert.deepEqual(old[name], prior[name], 'Actual 0.7 baseline: ' + name)
+        assert.deepEqual(old[name], baseline[name], 'Actual baseline: ' + name)
       assert.ok(old.owned.includes(1) && old.finds.includes('pager-x10'))
       for (const name of Object.keys(defaults)) assert.equal(old[name], prior[name])
       await open(page, 'new.html')
       assert.equal(await page.locator('#build-version').textContent(), 'v1.0.1')
       const upgraded = await save(page)
-      assert.equal(upgraded.recordVersion, '1.0.0')
+      assert.equal(upgraded.recordVersion, '1.0.1')
       assert.equal(upgraded.best, 0)
       assert.equal(upgraded.classicBest, 0)
       for (const name of preserved) assert.deepEqual(upgraded[name], old[name], 'Must preserve: ' + name)
@@ -164,6 +168,6 @@ async function playHit(page, classic) {
       assert.deepEqual(fresh.errors, [])
       assert.deepEqual(fresh.unexpected, [])
     } finally { await fresh.context.close() }
-    console.log('PASS 0.7.0 → 1.0.1 HTML: same-origin progress, onboarding, one-time and separately earned records')
+    console.log(`PASS ${oldVersion} → 1.0.1 HTML: same-origin progress, onboarding, one-time and separately earned records`)
   } finally { await browser.close() }
 })().catch(error => { console.error(error); process.exitCode = 1 })

@@ -31,7 +31,7 @@ const boosterCatalog=[
 // Keep this 0.2 task order to migrate previously saved numeric claim indexes.
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
 const RELEASE_VERSION='1.0.1'
-const SCORE_VERSION='1.0.0'
+const LEGACY_HAT_VERSION='1.0.0'
 const saveKey='tipa-gribok-1', legacyXPForLevel=[0,80,200,360,560], xpForLevel=[0,150,400,850,1500],
  state={best:0,classicBest:0,recordVersion:'',runMode:'normal',skill:'none',language:window.GribI18n?.getLanguage?.()||'en',coins:0,skin:0,owned:[0],sound:true,tapHint:'first',strikeIndicator:true,musicVolume:100,sfxVolume:100,visualEffects:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,legacyHatCount:null,level:1,tutorialDone:false,questStage:'locked',finds:[],upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
 try{
@@ -115,7 +115,7 @@ if(state.xpVersion<2){
 }
 state.level=levelForXP(state.xp)
 // 1.0.0 previously awarded these four hats at levels 2–5. Migrate once.
-if(state.legacyHatCount===null)state.legacyHatCount=state.recordVersion===SCORE_VERSION?Math.min(state.level-1,4):0
+if(state.legacyHatCount===null)state.legacyHatCount=state.recordVersion===LEGACY_HAT_VERSION?Math.min(state.level-1,4):0
 if(!Number.isInteger(state.legacyHatCount)||state.legacyHatCount<0||state.legacyHatCount>4)state.legacyHatCount=0
 function hasHat(i){
  return hatLevel(i)?state.level>=hatLevel(i)||i-levelHatStart<state.legacyHatCount:state.owned.includes(i)
@@ -123,7 +123,7 @@ function hasHat(i){
 if(!hasHat(state.skin))state.skin=0
 state.tutorialDone=state.tutorialDone===true||state.hits>0||state.best>0||state.kills>0
 // Records are per release, not per launch. Keep the existing save namespace.
-if(state.recordVersion!==SCORE_VERSION){state.best=0;state.classicBest=0;state.recordVersion=SCORE_VERSION}
+if(state.recordVersion!==RELEASE_VERSION){state.best=0;state.classicBest=0;state.recordVersion=RELEASE_VERSION}
 state.runMode=state.runMode==='classic'?'classic':'normal'
 if(!skills.some(s=>s[0]===state.skill)||!state.bosses)state.skill='none'
 const save=()=>{try{localStorage.setItem(saveKey,JSON.stringify(state))}catch{}}
