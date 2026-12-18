@@ -431,7 +431,7 @@ async function testOfflineUpgrade(){
  assert.equal(skipped,true)
  await dispatch('activate',{})
  assert.equal(claimed,true)
- assert.deepEqual(await caches.keys(),['gribobas-1.0.1-gold'])
+ assert.deepEqual(await caches.keys(),['gribobas-1.0.2-gold'])
  assert.equal(storage.get('tipa-gribok-1'),savedProgress)
  let offlineResponse
  handlers.fetch({
@@ -532,9 +532,10 @@ changeAudioLevel('sfxVolume',-30);changeAudioLevel('musicVolume',40)
 assert.equal(channelVolume('sfx'),.7);assert.equal(channelVolume('music'),.4)
 for(const modeName of ['classic','normal']){
  state.runMode=modeName;start()
+ state.tutorialDone=false
  for(let n=1;n<=7;n++){
-  assert.equal(game.encounter,n);assert.equal(showTapHint(game),n<=5)
-  slam();wave();assert.equal(game.encounter,n);assert.equal(showTapHint(game),n<=5)
+  assert.equal(game.encounter,n);assert.equal(showTapHint(game),n===1&&!state.tutorialDone)
+  slam();wave();assert.equal(game.encounter,n);assert.equal(showTapHint(game),n===1&&!state.tutorialDone)
   game.enemyHP=0;wave()
  }
 }
@@ -553,11 +554,11 @@ console.log('OK: hint modes, settings persistence, independent sound and reduced
 
 const patchUpgrade=makeContext({recordVersion:'1.0.0',best:95,classicBest:41,coins:12,sound:false})
 vm.runInNewContext(runnableScript+`
-assert.equal(RELEASE_VERSION,'1.0.1')
+assert.equal(RELEASE_VERSION,'1.0.2')
 assert.equal(SCORE_VERSION,'1.0.0')
 assert.equal(state.best,95);assert.equal(state.classicBest,41);assert.equal(state.coins,12)
 `,patchUpgrade.context)
-console.log('OK: 1.0.1 patch version preserves existing records and progress')
+console.log('OK: 1.0.2 patch version preserves existing records and progress')
 
 const priorRelease = makeContext({recordVersion:'0.6.0',best:420,classicBest:180,coins:99,skin:1,owned:[0,1],sound:false,hits:15,kills:15,bosses:3,xp:420,xpVersion:2,questStage:'done',finds:['pager-x10']})
 vm.runInNewContext(runnableScript+`

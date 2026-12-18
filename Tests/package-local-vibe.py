@@ -41,7 +41,7 @@ license_text = (game / 'OFL.txt').read_text(encoding='utf-8')
 assert '-->' not in license_text
 html = html.replace('</head>', f'<!-- Nunito\n{license_text}\n-->\n</head>')
 save_note = ('Рекорды и прогресс сохраняются в том же хранилище при обновлении с 1.0.0.'
-             if version == '1.0.1' else 'Сохранения доступны только в том же хранилище.')
+             if version in ('1.0.1', '1.0.2') else 'Сохранения доступны только в том же хранилище.')
 readme = f'''ГРИБОБАС {version}
 Импортируйте index.html в HTML Local Library. Откройте игру и нажмите «Играть».
 {save_note}

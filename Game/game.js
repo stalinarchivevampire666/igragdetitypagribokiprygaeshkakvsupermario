@@ -30,7 +30,7 @@ const boosterCatalog=[
 ]
 // Keep this 0.2 task order to migrate previously saved numeric claim indexes.
 const legacyTaskIds=['hits','chain','bosses'], taskIds=new Set(tasks.map(task=>task.id))
-const RELEASE_VERSION='1.0.1'
+const RELEASE_VERSION='1.0.2'
 const SCORE_VERSION='1.0.0'
 const saveKey='tipa-gribok-1', legacyXPForLevel=[0,80,200,360,560], xpForLevel=[0,150,400,850,1500],
  state={best:0,classicBest:0,recordVersion:'',runMode:'normal',skill:'none',language:window.GribI18n?.getLanguage?.()||'en',coins:0,skin:0,owned:[0],sound:true,tapHint:'first',strikeIndicator:true,musicVolume:100,sfxVolume:100,visualEffects:true,hits:0,kills:0,bosses:0,chain:0,claimed:[],xp:0,xpVersion:1,legacyHatCount:null,level:1,tutorialDone:false,questStage:'locked',finds:[],upgrades:{precision:0,purse:0},boosters:{shield:0,magnet:0,focus:0}}
@@ -393,7 +393,7 @@ function changeAudioLevel(key,delta){
  state[key]=clamp(state[key]+delta,0,100);save()
  if(key==='sfxVolume')note(620,.09,'triangle',.1)
 }
-function showTapHint(g){return state.tapHint==='first'&&g.encounter<=5}
+function showTapHint(g){return state.tapHint==='first'&&!state.tutorialDone&&g.encounter<=1}
 function motes(){
  for(let i=0;i<42;i++){
   let x=(i*.618034%1)*W+9*sin(i+now),y=H-((i*129.1+now*(6+i%10))%H),r=U*(1.4+i%4*.6)

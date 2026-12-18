@@ -122,7 +122,7 @@ async function playHit(page, classic) {
       assert.ok(old.owned.includes(1) && old.finds.includes('pager-x10'))
       for (const name of Object.keys(defaults)) assert.equal(old[name], prior[name])
       await open(page, 'new.html')
-      assert.equal(await page.locator('#build-version').textContent(), 'v1.0.1')
+      assert.equal(await page.locator('#build-version').textContent(), 'v1.0.2')
       const upgraded = await save(page)
       assert.equal(upgraded.recordVersion, '1.0.0')
       assert.equal(upgraded.best, 0)
@@ -164,6 +164,6 @@ async function playHit(page, classic) {
       assert.deepEqual(fresh.errors, [])
       assert.deepEqual(fresh.unexpected, [])
     } finally { await fresh.context.close() }
-    console.log('PASS 0.7.0 → 1.0.1 HTML: same-origin progress, onboarding, one-time and separately earned records')
+    console.log('PASS 0.7.0 → 1.0.2 HTML: same-origin progress, onboarding, one-time and separately earned records')
   } finally { await browser.close() }
 })().catch(error => { console.error(error); process.exitCode = 1 })

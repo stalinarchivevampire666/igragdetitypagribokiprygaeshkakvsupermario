@@ -59,7 +59,7 @@ const {chromium}=require('playwright')
     hints.push(settingsLabels.has('ЖМИ!'))
    }
    return hints
-  }),[true,true,true,true,true,false])
+  }),[true,false,false,false,false,false])
   assert.equal(await page.evaluate(()=>{
    state.tapHint='off';game.enemy={decoy:true,name:'Ложный проводник',tier:1,color:'#ff4455',body:'#ff4455',accent:'#f44',hp:1}
    settingsLabels.clear();drawDangerBanner(game);state.tapHint='first'

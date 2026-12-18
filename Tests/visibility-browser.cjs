@@ -30,7 +30,7 @@ const windows=await p.evaluate(()=>[2100/enemyVelocity(0,0),2100/enemyVelocity(0
 await p.evaluate(()=>localStorage.setItem('tipa-gribok-1',JSON.stringify({recordVersion:'0.6.0',best:246,classicBest:135,coins:17,xp:420,xpVersion:2,level:3,bosses:2,hits:31,runMode:'classic',questStage:'boss',finds:['pager-x10'],owned:[0,2],skin:2,tutorialDone:true,sound:false})));
 await p.reload();
 const migration=await p.evaluate(()=>({version:state.recordVersion,best:state.best,classic:state.classicBest,coins:state.coins,xp:state.xp,level:state.level,quest:state.questStage,finds:state.finds,owned:state.owned,mode:state.runMode,muted:!state.sound}));
-const policyVersion=process.argv[3]==='1.0.1'?'1.0.0':process.argv[3]
+const policyVersion=['1.0.1','1.0.2'].includes(process.argv[3])?'1.0.0':process.argv[3]
 check('progress migration policy',JSON.stringify(migration)===JSON.stringify({version:policyVersion,best:process.argv[3]==='0.6.0'?246:0,classic:process.argv[3]==='0.6.0'?135:0,coins:17,xp:420,level:3,quest:'boss',finds:['pager-x10'],owned:[0,2],mode:'classic',muted:true}),migration);
 check('no network and no page errors',!urls.length&&!errors.length,{urls,errors});
 }finally{await browser.close()}if(problems.length){console.error('FAILED:',problems.join('; '));process.exitCode=1}})().catch(e=>{console.error(e);process.exitCode=1});
