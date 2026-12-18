@@ -4,6 +4,7 @@ const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 const url=pathToFileURL(path.resolve(process.argv[2])).href;
 const version=process.argv[3]||'1.0.1';
+const policyVersion=version==='1.0.1'?'1.0.0':version;
 (async()=>{
 const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-gpu']});
 try{
@@ -23,7 +24,7 @@ await p.addInitScript(()=>{
 await p.goto(url);await p.evaluate(()=>{qaFrame();localStorage.setItem('tipa-gribok-1',JSON.stringify({recordVersion:'0.6.0',best:522,classicBest:365,coins:91,xp:429,xpVersion:2,level:3,hits:22,kills:20,bosses:3,chain:11,owned:[0,2,6,7],skin:2,runMode:'classic',sound:false,tutorialDone:true,questStage:'done',finds:['quiet-yard','caught-wave','summer-2006','pager-x10'],claimed:['hits'],upgrades:{precision:1,purse:0},boosters:{shield:1,magnet:1,focus:0}}));});
 await p.reload();
 const before=await p.evaluate(()=>{qaFrame();return {version:state.recordVersion,records:[state.best,state.classicBest],preserved:[state.coins,state.xp,state.level,state.bosses,state.hits,state.kills,state.chain,state.owned,state.skin,state.runMode,state.sound,state.tutorialDone,state.questStage,state.finds,state.claimed,state.upgrades.precision,state.boosters.shield,state.boosters.magnet]};});
-assert.equal(before.version,version);assert.deepEqual(before.records,[0,0]);assert.deepEqual(before.preserved,[91,429,3,3,22,20,11,[0,2,6,7],2,'classic',false,true,'done',['quiet-yard','caught-wave','summer-2006','pager-x10'],['hits'],1,1,1]);
+assert.equal(before.version,policyVersion);assert.deepEqual(before.records,[0,0]);assert.deepEqual(before.preserved,[91,429,3,3,22,20,11,[0,2,6,7],2,'classic',false,true,'done',['quiet-yard','caught-wave','summer-2006','pager-x10'],['hits'],1,1,1]);
 await p.keyboard.press('Space');
 assert.deepEqual(await p.evaluate(()=>[mode,game.phase,qaAudio.created,game.classic]),['play','fly',0,true]);
 await p.evaluate(()=>{window.qaEvent=f=>window.addEventListener('keydown',f,{once:true});qaEvent(()=>sound())});

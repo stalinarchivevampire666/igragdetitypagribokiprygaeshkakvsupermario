@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const {chromium}=require('playwright')
 const {pathToFileURL}=require('node:url')
 ;(async()=>{
- const b=await chromium.launch()
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']})
  try{
   const p=await b.newPage({isMobile:true,hasTouch:true,offline:true})
   const errors=[]

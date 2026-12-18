@@ -121,7 +121,7 @@ const extra={
 }
 const dictionaries={en,ru}
 for(const [code,values] of [...Object.entries(common),...Object.entries(extra)])dictionaries[code]={...en,...values}
-let code='en'
+let code='ru'
 try{
  const saved=localStorage.getItem('gribobas.language')
  if(saved&&locales.some(([id])=>id===saved))code=saved
@@ -138,7 +138,7 @@ function setLanguage(next){
  document.documentElement.dir=['ar','fa','he','ur'].includes(code)?'rtl':'ltr'
  document.title=(code==='ru'?'ГРИБОБАС - КОРОЛЬ ГРИБОВ':code==='en'?'GRIBOBAS - KING OF MUSHROOMS':t('game'))
  const canvas=document.querySelector('#game')
- if(canvas)canvas.setAttribute('aria-label',t('game')+': '+t('tutorial1'))
+ if(canvas)canvas.setAttribute('aria-label',t('game')+' '+t('subtitle1')+' '+t('subtitle2')+'.')
  return true
 }
 setLanguage(code)

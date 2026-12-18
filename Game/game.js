@@ -451,6 +451,8 @@ function menu(){
 // Each approach is measured in hat radii, independent of screen size.
 function start(){
  mode='play';beat=0;nextBeat=0
+ if(!versionBadge)versionBadge=document.getElementById('build-version')
+ if(versionBadge)versionBadge.hidden=true
  let isClassic=state.runMode==='classic',shield=!isClassic&&state.boosters.shield>0,magnet=!isClassic&&state.boosters.magnet>0,focus=!isClassic&&state.boosters.focus>0
  const dew=!isClassic&&state.boosters.dew>0,beacon=!isClassic&&state.strikeIndicator&&state.boosters.beacon>0
  const clock=!isClassic&&state.boosters.clock>0,fork=!isClassic&&state.boosters.fork>0,compass=!isClassic&&state.boosters.compass>0
