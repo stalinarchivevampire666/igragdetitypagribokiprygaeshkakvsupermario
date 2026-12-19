@@ -1,0 +1,31 @@
+name: Offline refresh cadence regression
+on:
+  pull_request:
+    paths:
+      - Game/**
+      - Tests/**
+      - Docs/FRAME-PACING-QA.md
+      - .github/workflows/verify-refresh-cadence.yml
+permissions:
+  contents: read
+jobs:
+  deterministic-cadence:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Verify the exact public 0.7.0 HTML baseline offline
+        run: |
+          curl -fsSL --retry 3 'https://github.com/stalinarchivevampire666/igragdetitypagribokiprygaeshkakvsupermario/releases/download/v0.7.0/GRIBOBAS-0.7.0-Local-Vibe.html' -o /tmp/gribobas-070.html
+          echo 'f8aaa509e6c76c1f5592df718096501bc4eeb0d2a915159b494b5535edae66b9  /tmp/gribobas-070.html' | sha256sum -c
+          node Tests/refresh-cadence-browser.cjs /tmp/gribobas-070.html
+      - name: Verify the candidate build through its offline ZIP entry point
+        run: |
+          archive=$(python3 Tests/package-local-vibe.py | tail -n 1)
+          unzip -q "$archive" -d dist/refresh-candidate
+          node Tests/refresh-cadence-browser.cjs dist/refresh-candidate/index.html
